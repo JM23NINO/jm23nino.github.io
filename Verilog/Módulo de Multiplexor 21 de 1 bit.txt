@@ -1,0 +1,57 @@
+// Módulo de Multiplexor 2:1 de 1 bit
+module mux2to1 (
+    input wire d0,   // cuando sel == 0
+    input wire d1,   // cuando sel == 1
+    input wire sel,  // Bit de selección
+    output wire y    // Salida
+);
+    assign y = sel ? d1 : d0;
+endmodule
+
+module left_shifter_8bit (
+    input  wire [7:0] A,        // Entrada de 8 bits
+    input  wire [2:0] shamt,    // Cantidad de desplazamiento (3 bits)
+    output wire [7:0] Y         // Salida de 8 bits
+);
+
+    // Cables intermedios entre etapas
+    wire [7:0] stage0; // Salida de la etapa 1 (desplazamiento por 1)
+    wire [7:0] stage1; // Salida de la etapa 2 (desplazamiento por 2)
+
+    // =========================================================================
+    // ETAPA 0: Desplazamiento por 1 bit (Controlado por shamt[0]) - 8 MUXes
+    // =========================================================================
+    mux2to1 mux0_0 (.d0(A[0]), .d1(1'b0), .sel(shamt[0]), .y(stage0[0]));
+    mux2to1 mux0_1 (.d0(A[1]), .d1(A[0]), .sel(shamt[0]), .y(stage0[1]));
+    mux2to1 mux0_2 (.d0(A[2]), .d1(A[1]), .sel(shamt[0]), .y(stage0[2]));
+    mux2to1 mux0_3 (.d0(A[3]), .d1(A[2]), .sel(shamt[0]), .y(stage0[3]));
+    mux2to1 mux0_4 (.d0(A[4]), .d1(A[3]), .sel(shamt[0]), .y(stage0[4]));
+    mux2to1 mux0_5 (.d0(A[5]), .d1(A[4]), .sel(shamt[0]), .y(stage0[5]));
+    mux2to1 mux0_6 (.d0(A[6]), .d1(A[5]), .sel(shamt[0]), .y(stage0[6]));
+    mux2to1 mux0_7 (.d0(A[7]), .d1(A[6]), .sel(shamt[0]), .y(stage0[7]));
+
+    // =========================================================================
+    // ETAPA 1: Desplazamiento por 2 bits (Controlado por shamt[1]) - 8 MUXes
+    // =========================================================================
+    mux2to1 mux1_0 (.d0(stage0[0]), .d1(1'b0),      .sel(shamt[1]), .y(stage1[0]));
+    mux2to1 mux1_1 (.d0(stage0[1]), .d1(1'b0),      .sel(shamt[1]), .y(stage1[1]));
+    mux2to1 mux1_2 (.d0(stage0[2]), .d1(stage0[0]), .sel(shamt[1]), .y(stage1[2]));
+    mux2to1 mux1_3 (.d0(stage0[3]), .d1(stage0[1]), .sel(shamt[1]), .y(stage1[3]));
+    mux2to1 mux1_4 (.d0(stage0[4]), .d1(stage0[2]), .sel(shamt[1]), .y(stage1[4]));
+    mux2to1 mux1_5 (.d0(stage0[5]), .d1(stage0[3]), .sel(shamt[1]), .y(stage1[5]));
+    mux2to1 mux1_6 (.d0(stage0[6]), .d1(stage0[4]), .sel(shamt[1]), .y(stage1[6]));
+    mux2to1 mux1_7 (.d0(stage0[7]), .d1(stage0[5]), .sel(shamt[1]), .y(stage1[7]));
+
+    // =========================================================================
+    // ETAPA 2: Desplazamiento por 4 bits (Controlado por shamt[2]) - 8 MUXes
+    // =========================================================================
+    mux2to1 mux2_0 (.d0(stage1[0]), .d1(1'b0),      .sel(shamt[2]), .y(Y[0]));
+    mux2to1 mux2_1 (.d0(stage1[1]), .d1(1'b0),      .sel(shamt[2]), .y(Y[1]));
+    mux2to1 mux2_2 (.d0(stage1[2]), .d1(1'b0),      .sel(shamt[2]), .y(Y[2]));
+    mux2to1 mux2_3 (.d0(stage1[3]), .d1(1'b0),      .sel(shamt[2]), .y(Y[3]));
+    mux2to1 mux2_4 (.d0(stage1[4]), .d1(stage1[0]), .sel(shamt[2]), .y(Y[4]));
+    mux2to1 mux2_5 (.d0(stage1[5]), .d1(stage1[1]), .sel(shamt[2]), .y(Y[5]));
+    mux2to1 mux2_6 (.d0(stage1[6]), .d1(stage1[2]), .sel(shamt[2]), .y(Y[6]));
+    mux2to1 mux2_7 (.d0(stage1[7]), .d1(stage1[3]), .sel(shamt[2]), .y(Y[7]));
+
+endmodule

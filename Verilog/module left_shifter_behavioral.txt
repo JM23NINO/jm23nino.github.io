@@ -1,0 +1,10 @@
+module left_shifter_behavioral (
+    input  wire [7:0] A,
+    input  wire [2:0] shamt,
+    output wire [7:0] Y
+);
+
+    // Desplazamiento directo por comportamiento
+    assign Y = A << shamt;
+
+endmodule
