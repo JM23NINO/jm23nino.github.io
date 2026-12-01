@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ASCII Heart</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #05040a;
+      overflow: hidden;
+      font-family: "JetBrains Mono", "Fira Code", "Cascadia Code", Consolas, monospace;
+      user-select: none;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    .dedication {
+      position: fixed;
+      left: 50%;
+      bottom: 62px;
+      transform: translateX(-50%);
+      color: rgba(255, 195, 215, 0.88);
+      font-size: 14px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      text-align: center;
+      text-shadow: 0 0 14px rgba(255, 65, 115, 0.75);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .hud {
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      color: rgba(225, 195, 210, 0.65);
+      font-size: 11px;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .hud.hidden, .controls.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .controls {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      display: flex;
+      gap: 8px;
+      transition: opacity 0.25s ease;
+    }
+    button {
+      background: rgba(24, 14, 24, 0.82);
+      color: #f4d6e2;
+      border: 1px solid rgba(245, 105, 150, 0.35);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+    }
+    button:hover {
+      background: rgba(48, 22, 42, 0.95);
+      border-color: rgba(255, 140, 180, 0.75);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div class="dedication" id="dedication"></div>
+
+  <div class="hud" id="hud">
+    <div id="stats">heart.ascii | bpm: 68 | chars: 0</div>
+    <div>Desliza para girar · Toca para dispersar · [H] ocultar UI</div>
+  </div>
+
+  <div class="controls" id="controls">
+    <button id="btnPalette">Color: Carmesí</button>
+    <button id="btnHide">Ocultar UI</button>
+  </div>
+
+  <script>
+    // Personaliza aquí una dedicatoria opcional (déjalo vacío "" si no quieres texto)
+    const DEDICATORIA = "";
+
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d", { alpha: false });
+    const statsEl = document.getElementById("stats");
+    const hudEl = document.getElementById("hud");
+    const controlsEl = document.getElementById("controls");
+    const dedicationEl = document.getElementById("dedication");
+    dedicationEl.textContent = DEDICATORIA;
+
+    const RAMP = " .'`^\",:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+    const CELL_W = 7;
+    const CELL_H = 12;
+    const ASPECT = CELL_W / CELL_H;
+
+    const PALETTES = [
+      { name: "Carmesí",    core: [120, 10, 38],  edge: [255, 58, 102],  glow: [255, 175, 200] },
+      { name: "Rosa Neón",  core: [115, 18, 95],  edge: [255, 95, 195],  glow: [255, 210, 245] },
+      { name: "Ámbar",      core: [130, 32, 12],  edge: [255, 125, 55],  glow: [255, 225, 150] },
+      { name: "Cian Hielo", core: [15, 65, 115],  edge: [65, 205, 255],  glow: [200, 245, 255] }
+    ];
+    let paletteIdx = 0;
+
+    let cols = 0;
+    let rows = 0;
+    let zBuf = new Float32Array(0);
+    let charBuf = new Uint16Array(0);
+    let colorBuf = new Uint32Array(0);
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      cols = Math.max(36, Math.floor(w / CELL_W));
+      rows = Math.max(24, Math.floor(h / CELL_H));
+      const size = cols * rows;
+      zBuf = new Float32Array(size);
+      charBuf = new Uint16Array(size);
+      colorBuf = new Uint32Array(size);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    const clamp = (v, min, max) => (v < min ? min : v > max ? max : v);
+
+    // Estrellas de fondo
+    const stars = Array.from({ length: 110 }, () => ({
+      u: Math.random(),
+      v: Math.random(),
+      phase: Math.random() * Math.PI * 2,
+      speed: 1.0 + Math.random() * 2.4,
+      glyph: Math.random() < 0.2 ? "+" : "."
+    }));
+
+    // Partículas luminosas orbitando alrededor del corazón
+    const auraParticles = Array.from({ length: 180 }, () => {
+      const u = Math.random() * Math.PI * 2;
+      const rScale = 1.08 + Math.random() * 0.55;
+      return {
+        u,
+        rScale,
+        zOff: (Math.random() - 0.5) * 1.4,
+        speed: (0.2 + Math.random() * 0.45) * (Math.random() < 0.5 ? 1 : -1),
+        phase: Math.random() * Math.PI * 2,
+        glyph: Math.random() < 0.28 ? "*" : Math.random() < 0.6 ? "+" : "."
+      };
+    });
+
+    // Interacción táctil y de mouse
+    let userYaw = 0;
+    let userPitch = 0.06;
+    let isDragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    let pointerCol = -999;
+    let pointerRow = -999;
+    let shockwave = 0;
+
+    canvas.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      pointerCol = e.clientX / CELL_W;
+      pointerRow = e.clientY / CELL_H;
+      shockwave = 1.0;
+    });
+    window.addEventListener("pointermove", (e) => {
+      pointerCol = e.clientX / CELL_W;
+      pointerRow = e.clientY / CELL_H;
+      if (!isDragging) return;
+      userYaw += (e.clientX - lastX) * 0.008;
+      userPitch = clamp(userPitch + (e.clientY - lastY) * 0.006, -0.75, 0.75);
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+    window.addEventListener("pointerup", () => {
+      isDragging = false;
+    });
+    canvas.addEventListener("pointerleave", () => {
+      pointerCol = -999;
+      pointerRow = -999;
+    });
+
+    document.getElementById("btnPalette").addEventListener("click", (e) => {
+      paletteIdx = (paletteIdx + 1) % PALETTES.length;
+      e.target.textContent = `Color: ${PALETTES[paletteIdx].name}`;
+    });
+
+    function toggleUI() {
+      hudEl.classList.toggle("hidden");
+      controlsEl.classList.toggle("hidden");
+    }
+    document.getElementById("btnHide").addEventListener("click", toggleUI);
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "h" || e.key === "H") toggleUI();
+    });
+
+    // Luz principal frontal-superior izquierda
+    const lx0 = -0.35, ly0 = 0.65, lz0 = 0.72;
+    const lLen = Math.hypot(lx0, ly0, lz0);
+    const LIGHT = [lx0 / lLen, ly0 / lLen, lz0 / lLen];
+
+    function heart2D(u) {
+      const su = Math.sin(u);
+      const cu = Math.cos(u);
+      const x = 16 * su * su * su;
+      const y = 13 * cu - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u);
+      const dx = 48 * su * su * cu;
+      const dy = -13 * su + 10 * Math.sin(2 * u) + 6 * Math.sin(3 * u) + 4 * Math.sin(4 * u);
+      return { x, y, dx, dy };
+    }
+
+    function render(now) {
+      const elapsed = now * 0.001;
+      const pal = PALETTES[paletteIdx];
+
+      // Latido doble realista (lub-dub a ~68 BPM)
+      const beatPhase = (elapsed * 1.13) % 1;
+      const lub = Math.exp(-Math.pow((beatPhase - 0.14) / 0.052, 2));
+      const dub = 0.58 * Math.exp(-Math.pow((beatPhase - 0.29) / 0.062, 2));
+      const pulse = lub + dub;
+
+      shockwave *= 0.92;
+
+      zBuf.fill(-Infinity);
+      charBuf.fill(0);
+      colorBuf.fill(0);
+
+      // Fondo estrellado
+      for (let i = 0; i < stars.length; i++) {
+        const st = stars[i];
+        const sx = Math.floor(st.u * cols);
+        const sy = Math.floor(st.v * rows);
+        if (sx >= 0 && sx < cols && sy >= 0 && sy < rows) {
+          const idx = sy * cols + sx;
+          const tw = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(elapsed * st.speed + st.phase));
+          const c = Math.floor(75 + 125 * tw);
+          zBuf[idx] = -999;
+          charBuf[idx] = st.glyph.charCodeAt(0);
+          colorBuf[idx] = (c << 16) | (c << 8) | Math.min(255, c + 30);
+        }
+      }
+
+      const yaw = userYaw + Math.sin(elapsed * 0.65) * 0.34;
+      const pitch = userPitch + Math.cos(elapsed * 0.5) * 0.05;
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+
+      const scaleBase = 0.082 * (1 + 0.11 * pulse + 0.05 * shockwave);
+      const zDepth = 6.2;
+      const camDist = 4.6;
+      const fov = Math.min(cols, rows / ASPECT) * 1.48;
+
+      let charCount = 0;
+      const uSteps = 116;
+      const vSteps = 58;
+
+      // Renderizado 3D del corazón ASCII
+      for (let iv = 1; iv < vSteps; iv++) {
+        const v = (iv / vSteps) * Math.PI;
+        const sv = Math.sin(v);
+        const cv = Math.cos(v);
+
+        for (let iu = 0; iu < uSteps; iu++) {
+          const u = (iu / uSteps) * Math.PI * 2;
+          const h2 = heart2D(u);
+
+          // Onda sutil recorriendo la superficie durante el latido
+          const ripple = 1 + 0.025 * pulse * Math.sin(v * 4 - beatPhase * 12);
+          const wx = sv * h2.x * scaleBase * ripple;
+          const wy = (sv * h2.y + 2.2) * scaleBase * ripple;
+          const wz = zDepth * cv * scaleBase * ripple;
+
+          // Rotación Y y X
+          const x1 = wx * cosY + wz * sinY;
+          const z1 = -wx * sinY + wz * cosY;
+          const y1 = wy;
+
+          const y2 = y1 * cosP - z1 * sinP;
+          const z2 = y1 * sinP + z1 * cosP;
+          const x2 = x1;
+
+          const dz = camDist - z2;
+          if (dz <= 0.5) continue;
+
+          const invZ = 1 / dz;
+          let sx = cols * 0.5 + x2 * fov * invZ;
+          let sy = rows * 0.5 - y2 * fov * invZ * ASPECT;
+
+          // Dispersión suave al acercar el dedo o cursor
+          const dxPtr = sx - pointerCol;
+          const dyPtr = (sy - pointerRow) / ASPECT;
+          const distPtr = Math.hypot(dxPtr, dyPtr);
+          if (distPtr < 11 && distPtr > 0.01) {
+            const push = Math.pow(1 - distPtr / 11, 2) * 4.5;
+            sx += (dxPtr / distPtr) * push;
+            sy += (dyPtr / distPtr) * push * ASPECT;
+          }
+
+          const ix = Math.round(sx);
+          const iy = Math.round(sy);
+          if (ix < 0 || ix >= cols || iy < 0 || iy >= rows) continue;
+
+          const idx = iy * cols + ix;
+          if (z2 <= zBuf[idx]) continue;
+
+          // Normal analítica de la superficie
+          let nx = -zDepth * sv * sv * h2.dy;
+          let ny = zDepth * sv * sv * h2.dx;
+          let nz = -cv * sv * (h2.x * h2.dy - h2.y * h2.dx);
+          const nLen = Math.hypot(nx, ny, nz) || 1;
+          nx /= nLen; ny /= nLen; nz /= nLen;
+
+          const nx1 = nx * cosY + nz * sinY;
+          const nz1 = -nx * sinY + nz * cosY;
+          const ny2 = ny * cosP - nz1 * sinP;
+          const nz2 = ny * sinP + nz1 * cosP;
+
+          const diff = Math.max(0, nx1 * LIGHT[0] + ny2 * LIGHT[1] + nz2 * LIGHT[2]);
+          const rim = Math.pow(1 - Math.abs(nz2), 2.2);
+          const lum = clamp(0.14 + 0.66 * diff + 0.34 * rim + 0.14 * pulse, 0.05, 1.0);
+
+          const rampIdx = Math.min(RAMP.length - 1, Math.floor(lum * (RAMP.length - 1)));
+          if (rampIdx <= 0) continue;
+
+          const mix = clamp(0.35 + 0.65 * lum, 0, 1);
+          const r = clamp(Math.round(pal.core[0] + (pal.edge[0] - pal.core[0]) * mix + rim * pal.glow[0] * 0.25), 0, 255);
+          const g = clamp(Math.round(pal.core[1] + (pal.edge[1] - pal.core[1]) * mix + rim * pal.glow[1] * 0.25), 0, 255);
+          const b = clamp(Math.round(pal.core[2] + (pal.edge[2] - pal.core[2]) * mix + rim * pal.glow[2] * 0.25), 0, 255);
+
+          zBuf[idx] = z2;
+          charBuf[idx] = RAMP.charCodeAt(rampIdx);
+          colorBuf[idx] = (r << 16) | (g << 8) | b;
+          charCount++;
+        }
+      }
+
+      // Aura de partículas flotando alrededor del corazón
+      for (let i = 0; i < auraParticles.length; i++) {
+        const p = auraParticles[i];
+        const u = p.u + elapsed * p.speed;
+        const h2 = heart2D(u);
+        const expand = p.rScale + 0.16 * pulse + 0.06 * Math.sin(elapsed * 2 + p.phase);
+
+        const wx = h2.x * scaleBase * expand;
+        const wy = (h2.y + 2.2) * scaleBase * expand + Math.sin(elapsed * 1.6 + p.phase) * 0.08;
+        const wz = p.zOff * (0.8 + 0.2 * pulse);
+
+        const x1 = wx * cosY + wz * sinY;
+        const z1 = -wx * sinY + wz * cosY;
+        const y2 = wy * cosP - z1 * sinP;
+        const z2 = wy * sinP + z1 * cosP;
+
+        const dz = camDist - z2;
+        if (dz <= 0.5) continue;
+
+        const invZ = 1 / dz;
+        const ix = Math.round(cols * 0.5 + x1 * fov * invZ);
+        const iy = Math.round(rows * 0.5 - y2 * fov * invZ * ASPECT);
+        if (ix < 0 || ix >= cols || iy < 0 || iy >= rows) continue;
+
+        const idx = iy * cols + ix;
+        if (z2 <= zBuf[idx]) continue;
+
+        const fade = 0.55 + 0.45 * Math.sin(elapsed * 3 + p.phase);
+        const r = clamp(Math.round(pal.glow[0] * fade), 0, 255);
+        const g = clamp(Math.round(pal.glow[1] * fade), 0, 255);
+        const b = clamp(Math.round(pal.glow[2] * fade), 0, 255);
+
+        zBuf[idx] = z2;
+        charBuf[idx] = p.glyph.charCodeAt(0);
+        colorBuf[idx] = (r << 16) | (g << 8) | b;
+        charCount++;
+      }
+
+      // Dibujo en Canvas
+      ctx.fillStyle = "#05040a";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.font = `${CELL_H - 1}px "JetBrains Mono", "Fira Code", Consolas, monospace`;
+      ctx.textBaseline = "top";
+
+      let lastColor = -1;
+      for (let r = 0; r < rows; r++) {
+        const rowOffset = r * cols;
+        const py = r * CELL_H;
+        for (let c = 0; c < cols; c++) {
+          const idx = rowOffset + c;
+          const ch = charBuf[idx];
+          if (ch === 0) continue;
+
+          const col = colorBuf[idx];
+          if (col !== lastColor) {
+            lastColor = col;
+            ctx.fillStyle = `rgb(${(col >> 16) & 255},${(col >> 8) & 255},${col & 255})`;
+          }
+          ctx.fillText(String.fromCharCode(ch), c * CELL_W, py);
+        }
+      }
+
+      statsEl.textContent = `heart.ascii | bpm: 68 | chars: ${charCount.toLocaleString()}`;
+      requestAnimationFrame(render);
+    }
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

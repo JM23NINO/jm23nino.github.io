@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ASCII Galaxy Message</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #04050d;
+      overflow: hidden;
+      font-family: "JetBrains Mono", "Fira Code", "Cascadia Code", Consolas, monospace;
+      user-select: none;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+    .hud {
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      color: rgba(195, 215, 245, 0.68);
+      font-size: 11px;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .hud.hidden, .controls.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .controls {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      transition: opacity 0.25s ease;
+    }
+    button {
+      background: rgba(14, 18, 34, 0.84);
+      color: #dce8ff;
+      border: 1px solid rgba(115, 165, 255, 0.35);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+    }
+    button:hover {
+      background: rgba(28, 38, 68, 0.95);
+      border-color: rgba(160, 205, 255, 0.78);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div class="hud" id="hud">
+    <div id="stats">cosmos.ascii | estado: galaxia | estrellas: 0</div>
+    <div>Toca para revelar mensaje · Desliza para rotar 3D · [H] ocultar UI</div>
+  </div>
+
+  <div class="controls" id="controls">
+    <button id="btnToggle">Revelar mensaje</button>
+    <button id="btnComet">Lanzar cometa</button>
+    <button id="btnText">Editar texto</button>
+    <button id="btnHide">Ocultar UI</button>
+  </div>
+
+  <script>
+    // Cambia aquí el mensaje por defecto (usa "|" para salto de línea, ej: "PARA|TI")
+    const MENSAJE_DEFAULT = "PARA TI";
+
+    // También permite pasar el mensaje por URL: galaxia_mensaje.html?msg=HOLA
+    const urlParams = new URLSearchParams(window.location.search);
+    let currentMessage = (urlParams.get("msg") || MENSAJE_DEFAULT).trim() || "PARA TI";
+
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d", { alpha: false });
+    const statsEl = document.getElementById("stats");
+    const hudEl = document.getElementById("hud");
+    const controlsEl = document.getElementById("controls");
+    const btnToggle = document.getElementById("btnToggle");
+
+    const CELL_W = 7;
+    const CELL_H = 12;
+    const ASPECT = CELL_W / CELL_H;
+    const NUM_STARS = 1900;
+
+    let cols = 0;
+    let rows = 0;
+    let zBuf = new Float32Array(0);
+    let charBuf = new Uint16Array(0);
+    let colorBuf = new Uint32Array(0);
+
+    const clamp = (v, min, max) => (v < min ? min : v > max ? max : v);
+
+    // Estrellas lejanas estáticas del fondo
+    const bgStars = Array.from({ length: 140 }, () => ({
+      u: Math.random(),
+      v: Math.random(),
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.8 + Math.random() * 2.2,
+      glyph: Math.random() < 0.18 ? "+" : "."
+    }));
+
+    // Partículas principales de la galaxia / texto
+    const GALAXY_GLYPHS = ["*", "+", ".", "·", "o", "✦", ":", "@", "#"];
+    const ARM_PALETTES = [
+      [110, 205, 255], // Cian estelar
+      [175, 125, 255], // Violeta nebulosa
+      [255, 125, 195], // Magenta cósmico
+      [255, 225, 165]  // Dorado núcleo
+    ];
+
+    const particles = Array.from({ length: NUM_STARS }, (_, i) => {
+      const isCore = i < NUM_STARS * 0.18;
+      const arm = i % 3;
+      const radius = isCore
+        ? Math.pow(Math.random(), 1.6) * 0.95
+        : 0.45 + Math.pow(Math.random(), 0.85) * 3.35;
+
+      const baseAngle = (arm / 3) * Math.PI * 2 + radius * 1.45 + (Math.random() - 0.5) * 0.55;
+      const spreadY = (Math.random() - 0.5) * (0.48 / (1 + radius * 0.65));
+      const color = isCore
+        ? [255, 232, 185]
+        : ARM_PALETTES[(arm + (Math.random() < 0.25 ? 3 : 0)) % ARM_PALETTES.length];
+
+      return {
+        radius,
+        baseAngle,
+        angularSpeed: (isCore ? 0.42 : 0.28) / (0.55 + radius * 0.45),
+        spreadY,
+        x: 0,
+        y: 0,
+        z: 0,
+        tx: 0,
+        ty: 0,
+        tz: 0,
+        isTextNode: false,
+        haloAngle: Math.random() * Math.PI * 2,
+        haloRadius: 2.4 + Math.random() * 2.2,
+        haloY: (Math.random() - 0.5) * 2.6,
+        ease: 0.035 + Math.random() * 0.04,
+        phase: Math.random() * Math.PI * 2,
+        color,
+        glyph: isCore
+          ? (Math.random() < 0.45 ? "@" : "*")
+          : GALAXY_GLYPHS[Math.floor(Math.random() * 7)]
+      };
+    });
+
+    // Muestrea los píxeles del texto en un canvas oculto para asignarlos a partículas 3D
+    function assignTextTargets(rawText) {
+      const lines = rawText
+        .split(/\||\n/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (lines.length === 0) lines.push("PARA TI");
+
+      const off = document.createElement("canvas");
+      const octx = off.getContext("2d");
+      const fontSize = 64;
+      octx.font = `900 ${fontSize}px "JetBrains Mono", "Fira Code", Arial, sans-serif`;
+
+      let maxLineW = 0;
+      for (const line of lines) {
+        maxLineW = Math.max(maxLineW, octx.measureText(line).width);
+      }
+
+      const pad = 24;
+      const lineHeight = fontSize * 1.22;
+      off.width = Math.max(64, Math.ceil(maxLineW + pad * 2));
+      off.height = Math.max(64, Math.ceil(lines.length * lineHeight + pad * 2));
+
+      octx.fillStyle = "#000";
+      octx.fillRect(0, 0, off.width, off.height);
+      octx.fillStyle = "#fff";
+      octx.font = `900 ${fontSize}px "JetBrains Mono", "Fira Code", Arial, sans-serif`;
+      octx.textAlign = "center";
+      octx.textBaseline = "middle";
+
+      lines.forEach((line, idx) => {
+        const y = pad + lineHeight * (idx + 0.5);
+        octx.fillText(line, off.width * 0.5, y);
+      });
+
+      const img = octx.getImageData(0, 0, off.width, off.height).data;
+      const rawPoints = [];
+      let minX = off.width, maxX = 0, minY = off.height, maxY = 0;
+
+      // Paso de muestreo adaptativo según longitud del texto
+      const step = Math.max(2, Math.floor(Math.sqrt((off.width * off.height) / 3600)));
+
+      for (let y = 0; y < off.height; y += step) {
+        for (let x = 0; x < off.width; x += step) {
+          const alpha = img[(y * off.width + x) * 4];
+          if (alpha > 128) {
+            rawPoints.push([x, y]);
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+
+      // Mezclar puntos para que los que sobren cubran uniformemente todas las letras
+      for (let i = rawPoints.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [rawPoints[i], rawPoints[j]] = [rawPoints[j], rawPoints[i]];
+      }
+
+      const spanX = Math.max(1, maxX - minX);
+      const spanY = Math.max(1, maxY - minY);
+      const cx = (minX + maxX) * 0.5;
+      const cy = (minY + maxY) * 0.5;
+
+      // Ajustar escala al ancho disponible en pantalla (móvil o escritorio)
+      const viewportRatio = cols / Math.max(1, rows / ASPECT);
+      const maxWorldW = viewportRatio < 1.0 ? 3.5 : 5.4;
+      const maxWorldH = 2.7;
+      const scale = Math.min(maxWorldW / spanX, maxWorldH / spanY);
+
+      const usableCount = Math.min(rawPoints.length, Math.floor(NUM_STARS * 0.78));
+
+      for (let i = 0; i < NUM_STARS; i++) {
+        const p = particles[i];
+        if (i < usableCount) {
+          const [px, py] = rawPoints[i];
+          p.isTextNode = true;
+          p.tx = (px - cx) * scale;
+          p.ty = -(py - cy) * scale;
+          p.tz = (Math.random() - 0.5) * 0.22;
+        } else {
+          p.isTextNode = false;
+        }
+      }
+    }
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      cols = Math.max(36, Math.floor(w / CELL_W));
+      rows = Math.max(24, Math.floor(h / CELL_H));
+      const size = cols * rows;
+      zBuf = new Float32Array(size);
+      charBuf = new Uint16Array(size);
+      colorBuf = new Uint32Array(size);
+
+      assignTextTargets(currentMessage);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // Cometa con estela ASCII
+    const comet = {
+      active: false,
+      progress: 0,
+      trail: []
+    };
+
+    function launchComet() {
+      comet.active = true;
+      comet.progress = 0;
+      comet.trail = [];
+    }
+
+    // Estado de la escena: false = Galaxia, true = Mensaje formado
+    let showMessage = false;
+    let lastAutoComet = 0;
+
+    function toggleMessageMode(forceState) {
+      showMessage = typeof forceState === "boolean" ? forceState : !showMessage;
+      btnToggle.textContent = showMessage ? "Volver a galaxia" : "Revelar mensaje";
+      if (showMessage) {
+        launchComet();
+      }
+    }
+
+    // Interacción táctil y de mouse (toque rápido alterna, arrastre rota 3D)
+    let userYaw = 0;
+    let userPitch = 0.48;
+    let isDragging = false;
+    let downX = 0;
+    let downY = 0;
+    let lastX = 0;
+    let lastY = 0;
+    let movedDist = 0;
+
+    canvas.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      downX = lastX = e.clientX;
+      downY = lastY = e.clientY;
+      movedDist = 0;
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      movedDist += Math.hypot(dx, dy);
+      userYaw += dx * 0.0075;
+      userPitch = clamp(userPitch + dy * 0.006, -0.85, 0.95);
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+
+    window.addEventListener("pointerup", () => {
+      if (isDragging && movedDist < 7) {
+        toggleMessageMode();
+      }
+      isDragging = false;
+    });
+
+    btnToggle.addEventListener("click", () => toggleMessageMode());
+    document.getElementById("btnComet").addEventListener("click", launchComet);
+
+    document.getElementById("btnText").addEventListener("click", () => {
+      const next = window.prompt(
+        "Escribe el mensaje que formarán las estrellas (usa | para salto de línea):",
+        currentMessage
+      );
+      if (next && next.trim()) {
+        currentMessage = next.trim();
+        assignTextTargets(currentMessage);
+        toggleMessageMode(true);
+      }
+    });
+
+    function toggleUI() {
+      hudEl.classList.toggle("hidden");
+      controlsEl.classList.toggle("hidden");
+    }
+    document.getElementById("btnHide").addEventListener("click", toggleUI);
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space") {
+        e.preventDefault();
+        toggleMessageMode();
+      } else if (e.key === "h" || e.key === "H") {
+        toggleUI();
+      }
+    });
+
+    // Inicializar posiciones en la galaxia desde el primer frame
+    for (const p of particles) {
+      p.x = Math.cos(p.baseAngle) * p.radius;
+      p.z = Math.sin(p.baseAngle) * p.radius;
+      p.y = p.spreadY;
+    }
+
+    // Lanza un cometa inicial tras 1.2 segundos
+    setTimeout(launchComet, 1200);
+
+    function render(now) {
+      const elapsed = now * 0.001;
+
+      if (elapsed - lastAutoComet > 8.5) {
+        lastAutoComet = elapsed;
+        launchComet();
+      }
+
+      zBuf.fill(-Infinity);
+      charBuf.fill(0);
+      colorBuf.fill(0);
+
+      // Estrellas lejanas
+      for (let i = 0; i < bgStars.length; i++) {
+        const st = bgStars[i];
+        const sx = Math.floor(st.u * cols);
+        const sy = Math.floor(st.v * rows);
+        if (sx >= 0 && sx < cols && sy >= 0 && sy < rows) {
+          const idx = sy * cols + sx;
+          const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(elapsed * st.speed + st.phase));
+          const c = Math.floor(70 + 135 * tw);
+          zBuf[idx] = -999;
+          charBuf[idx] = st.glyph.charCodeAt(0);
+          colorBuf[idx] = (c << 16) | (Math.min(255, c + 12) << 8) | Math.min(255, c + 38);
+        }
+      }
+
+      // Cámara suave: en modo mensaje se nivela frente al texto; en galaxia gira libremente
+      const targetPitch = showMessage ? 0.06 : 0.48;
+      if (!isDragging) {
+        userPitch += (targetPitch - userPitch) * 0.04;
+        if (showMessage) {
+          userYaw *= 0.94;
+        }
+      }
+
+      const yaw = userYaw + (showMessage ? Math.sin(elapsed * 0.7) * 0.14 : elapsed * 0.16);
+      const pitch = userPitch + Math.cos(elapsed * 0.45) * 0.03;
+
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+
+      const camDist = 6.4;
+      const fov = Math.min(cols, rows / ASPECT) * 1.42;
+      let visibleStars = 0;
+
+      // Actualizar y proyectar las 1,900 estrellas
+      for (let i = 0; i < NUM_STARS; i++) {
+        const p = particles[i];
+        let goalX, goalY, goalZ;
+
+        if (showMessage) {
+          if (p.isTextNode) {
+            goalX = p.tx + Math.sin(elapsed * 2.1 + p.phase) * 0.025;
+            goalY = p.ty + Math.cos(elapsed * 1.8 + p.phase) * 0.025;
+            goalZ = p.tz + Math.sin(elapsed * 1.5 + p.phase) * 0.06;
+          } else {
+            const a = p.haloAngle + elapsed * 0.22;
+            goalX = Math.cos(a) * p.haloRadius;
+            goalZ = Math.sin(a) * p.haloRadius;
+            goalY = p.haloY + Math.sin(elapsed * 1.2 + p.phase) * 0.18;
+          }
+        } else {
+          const ang = p.baseAngle + elapsed * p.angularSpeed;
+          goalX = Math.cos(ang) * p.radius;
+          goalZ = Math.sin(ang) * p.radius;
+          goalY = p.spreadY + Math.sin(elapsed * 1.4 + p.radius * 2 + p.phase) * 0.05;
+        }
+
+        p.x += (goalX - p.x) * p.ease;
+        p.y += (goalY - p.y) * p.ease;
+        p.z += (goalZ - p.z) * p.ease;
+
+        // Rotación 3D
+        const x1 = p.x * cosY + p.z * sinY;
+        const z1 = -p.x * sinY + p.z * cosY;
+        const y2 = p.y * cosP - z1 * sinP;
+        const z2 = p.y * sinP + z1 * cosP;
+
+        const dz = camDist - z2;
+        if (dz <= 0.6) continue;
+
+        const invZ = 1 / dz;
+        const sx = Math.round(cols * 0.5 + x1 * fov * invZ);
+        const sy = Math.round(rows * 0.5 - y2 * fov * invZ * ASPECT);
+        if (sx < 0 || sx >= cols || sy < 0 || sy >= rows) continue;
+
+        const idx = sy * cols + sx;
+        if (z2 <= zBuf[idx]) continue;
+
+        const depthGlow = clamp(0.45 + (z2 + 3.2) * 0.14, 0.25, 1.15);
+        const twinkle = 0.8 + 0.2 * Math.sin(elapsed * 3.4 + p.phase);
+
+        let r, g, b, glyphChar;
+        if (showMessage && p.isTextNode) {
+          // Blanco estelar brillante con destellos cian y rosa
+          const tint = 0.5 + 0.5 * Math.sin(p.tx * 1.6 + elapsed * 2.2);
+          r = clamp(Math.round((215 + 40 * tint) * twinkle), 0, 255);
+          g = clamp(Math.round((225 + 30 * (1 - tint)) * twinkle), 0, 255);
+          b = 255;
+          glyphChar = i % 3 === 0 ? "@" : i % 2 === 0 ? "#" : "*";
+        } else {
+          r = clamp(Math.round(p.color[0] * depthGlow * twinkle), 0, 255);
+          g = clamp(Math.round(p.color[1] * depthGlow * twinkle), 0, 255);
+          b = clamp(Math.round(p.color[2] * depthGlow * twinkle), 0, 255);
+          glyphChar = p.glyph;
+        }
+
+        zBuf[idx] = z2;
+        charBuf[idx] = glyphChar.charCodeAt(0);
+        colorBuf[idx] = (r << 16) | (g << 8) | b;
+        visibleStars++;
+      }
+
+      // Actualizar y renderizar cometa estilo Your Name
+      if (comet.active) {
+        comet.progress += 0.013;
+        const t = comet.progress;
+        const cx = -3.8 + t * 7.6;
+        const cy = 2.1 - Math.pow(t * 1.55 - 0.55, 2) * 1.65;
+        const cz = -1.2 + Math.sin(t * Math.PI) * 1.8;
+
+        comet.trail.push({ x: cx, y: cy, z: cz, life: 1.0 });
+        if (t >= 1.15) comet.active = false;
+      }
+
+      const TRAIL_GLYPHS = ["@", "#", "*", "+", ":", "."];
+      for (let i = comet.trail.length - 1; i >= 0; i--) {
+        const node = comet.trail[i];
+        node.life -= 0.024;
+        if (node.life <= 0) {
+          comet.trail.splice(i, 1);
+          continue;
+        }
+
+        // Dispersión sutil en la estela
+        const spread = (1 - node.life) * 0.16;
+        for (let s = 0; s < 2; s++) {
+          const ox = node.x + (Math.sin(i * 1.7 + s) * spread);
+          const oy = node.y + (Math.cos(i * 2.3 + s) * spread);
+          const oz = node.z;
+
+          const x1 = ox * cosY + oz * sinY;
+          const z1 = -ox * sinY + oz * cosY;
+          const y2 = oy * cosP - z1 * sinP;
+          const z2 = oy * sinP + z1 * cosP;
+
+          const dz = camDist - z2;
+          if (dz <= 0.6) continue;
+          const invZ = 1 / dz;
+          const sx = Math.round(cols * 0.5 + x1 * fov * invZ);
+          const sy = Math.round(rows * 0.5 - y2 * fov * invZ * ASPECT);
+          if (sx < 0 || sx >= cols || sy < 0 || sy >= rows) continue;
+
+          const idx = sy * cols + sx;
+          if (z2 + 2.0 <= zBuf[idx]) continue;
+
+          const gIdx = Math.min(
+            TRAIL_GLYPHS.length - 1,
+            Math.floor((1 - node.life) * TRAIL_GLYPHS.length)
+          );
+          const r = clamp(Math.round(165 + 90 * node.life), 0, 255);
+          const g = clamp(Math.round(210 + 45 * node.life), 0, 255);
+          const b = 255;
+
+          zBuf[idx] = z2 + 2.0;
+          charBuf[idx] = TRAIL_GLYPHS[gIdx].charCodeAt(0);
+          colorBuf[idx] = (r << 16) | (g << 8) | b;
+        }
+      }
+
+      // Renderizado en pantalla
+      ctx.fillStyle = "#04050d";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.font = `${CELL_H - 1}px "JetBrains Mono", "Fira Code", Consolas, monospace`;
+      ctx.textBaseline = "top";
+
+      let lastColor = -1;
+      for (let r = 0; r < rows; r++) {
+        const rowOffset = r * cols;
+        const py = r * CELL_H;
+        for (let c = 0; c < cols; c++) {
+          const idx = rowOffset + c;
+          const ch = charBuf[idx];
+          if (ch === 0) continue;
+
+          const col = colorBuf[idx];
+          if (col !== lastColor) {
+            lastColor = col;
+            ctx.fillStyle = `rgb(${(col >> 16) & 255},${(col >> 8) & 255},${col & 255})`;
+          }
+          ctx.fillText(String.fromCharCode(ch), c * CELL_W, py);
+        }
+      }
+
+      statsEl.textContent = `cosmos.ascii | estado: ${showMessage ? "mensaje" : "galaxia"} | estrellas: ${visibleStars.toLocaleString()}`;
+      requestAnimationFrame(render);
+    }
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
