@@ -1,0 +1,1914 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>VORTEX Home | Material 3 Expressive</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet" />
+    <style>
+        :root {
+            --md-sys-color-background: #111114;
+            --md-sys-color-surface: #1B1B1F;
+            --md-sys-color-surface-container: #26252B;
+            --md-sys-color-surface-container-high: #323038;
+            --md-sys-color-outline: #48464F;
+            --md-sys-color-primary: #AEC6FF;
+            --md-sys-color-on-primary: #002E6C;
+            --md-sys-color-primary-container: #16448F;
+            --md-sys-color-on-primary-container: #D8E2FF;
+            --md-sys-color-secondary: #D0BCFF;
+            --md-sys-color-secondary-container: #4F378A;
+            --md-sys-color-on-secondary-container: #EADDFF;
+            --md-sys-color-error: #FFB4AB;
+            --md-sys-color-error-container: #93000A;
+            --md-sys-color-on-error-container: #FFDAD6;
+            --md-sys-color-text: #E5E1E6;
+            --md-sys-color-text-muted: #9E9BA3;
+
+            /* Código Oficial LED AuraCook VORTEX */
+            --led-off: #3A3940;
+            --led-standby: #4C8DFF;   /* Azul pulsante */
+            --led-heating: #FFB300;   /* Ámbar dinámico */
+            --led-hot: #FF4C4C;       /* Rojo fijo */
+            --led-done: #34C759;      /* Verde fijo */
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Outfit', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--md-sys-color-background);
+            color: var(--md-sys-color-text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding-bottom: 92px;
+        }
+
+        @media (min-width: 900px) {
+            body {
+                padding-bottom: 24px;
+            }
+        }
+
+        /* Header M3 */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            background: rgba(17, 17, 20, 0.9);
+            backdrop-filter: blur(12px);
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .brand-wrap {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            background: linear-gradient(90deg, #FFFFFF, #AEC6FF);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1.1;
+        }
+
+        .model-tag {
+            font-size: 11px;
+            color: var(--md-sys-color-text-muted);
+            letter-spacing: 0.5px;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-chip {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            background-color: var(--md-sys-color-surface-container);
+            border: 1px solid var(--md-sys-color-outline);
+            padding: 7px 13px;
+            border-radius: 100px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.15s, background 0.2s;
+        }
+
+        .status-chip:active { transform: scale(0.96); }
+
+        .status-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background-color: var(--led-done);
+            box-shadow: 0 0 8px var(--led-done);
+        }
+
+        .status-dot.local {
+            background-color: var(--led-standby);
+            box-shadow: 0 0 8px var(--led-standby);
+            animation: pulseBlue 2s infinite;
+        }
+
+        .status-dot.offline {
+            background-color: var(--led-hot);
+            box-shadow: 0 0 8px var(--led-hot);
+        }
+
+        .icon-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: none;
+            background: var(--md-sys-color-surface-container);
+            color: var(--md-sys-color-text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .icon-btn.active-lock {
+            background: var(--md-sys-color-secondary-container);
+            color: var(--md-sys-color-on-secondary-container);
+        }
+
+        /* Banner de Alerta Activa */
+        .alert-banner {
+            margin: 12px 16px 0 16px;
+            background: var(--md-sys-color-error-container);
+            color: var(--md-sys-color-on-error-container);
+            border-radius: 24px;
+            padding: 14px 16px;
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+            animation: slideDown 0.3s ease;
+            border: 1px solid rgba(255, 180, 171, 0.3);
+        }
+
+        .alert-banner.visible { display: flex; }
+
+        .alert-banner-top {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .alert-banner-actions {
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+        }
+
+        .banner-btn {
+            padding: 7px 14px;
+            border-radius: 100px;
+            border: none;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .banner-btn.dismiss {
+            background: rgba(255,255,255,0.15);
+            color: #fff;
+        }
+
+        .banner-btn.action {
+            background: #FFB4AB;
+            color: #690005;
+        }
+
+        /* Secciones / Vistas de Pestaña */
+        .view-section {
+            display: none;
+            padding: 16px;
+            max-width: 1280px;
+            width: 100%;
+            margin: 0 auto;
+            gap: 18px;
+        }
+
+        .view-section.active {
+            display: flex;
+            flex-direction: column;
+        }
+
+        @media (min-width: 900px) {
+            #view-stove.active {
+                display: grid;
+                grid-template-columns: 1fr 440px;
+                align-items: start;
+            }
+            .desktop-nav {
+                display: flex !important;
+            }
+            .bottom-nav {
+                display: none !important;
+            }
+        }
+
+        /* Desktop Nav Pills */
+        .desktop-nav {
+            display: none;
+            gap: 8px;
+            background: var(--md-sys-color-surface-container);
+            padding: 5px;
+            border-radius: 100px;
+        }
+
+        .desktop-nav button {
+            border: none;
+            background: transparent;
+            color: var(--md-sys-color-text-muted);
+            padding: 8px 16px;
+            border-radius: 100px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .desktop-nav button.active {
+            background: var(--md-sys-color-primary);
+            color: var(--md-sys-color-on-primary);
+        }
+
+        /* Tarjetas M3 Expressive */
+        .card {
+            background-color: var(--md-sys-color-surface);
+            border-radius: 30px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            border: 1px solid rgba(255,255,255,0.04);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        .card-subtitle {
+            font-size: 12px;
+            color: var(--md-sys-color-text-muted);
+        }
+
+        /* Vitrocerámica VTX-EST-01 */
+        .stove-wrapper {
+            background: #09090B;
+            border-radius: 36px;
+            border: 2px solid #242429;
+            padding: 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            box-shadow: inset 0 0 40px rgba(0,0,0,0.9);
+        }
+
+        .stove-top-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: var(--md-sys-color-text-muted);
+        }
+
+        .stove-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+        }
+
+        .burner {
+            aspect-ratio: 1;
+            border-radius: 50%;
+            border: 2px solid var(--led-off);
+            background: radial-gradient(circle, #141418 45%, #09090B 100%);
+            position: relative;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 2px;
+            transition: all 0.3s cubic-bezier(0.2, 0, 0, 1);
+            user-select: none;
+        }
+
+        .burner::before {
+            content: '';
+            position: absolute;
+            width: 74%;
+            height: 74%;
+            border-radius: 50%;
+            border: 1px dashed rgba(255,255,255,0.1);
+            pointer-events: none;
+        }
+
+        .burner.selected {
+            transform: scale(1.03);
+            outline: 3px solid rgba(174, 198, 255, 0.45);
+            outline-offset: 4px;
+        }
+
+        /* Estados LED de Quemador */
+        .burner.state-standby {
+            border-color: var(--led-standby);
+            animation: ringStandby 1.8s infinite;
+        }
+
+        .burner.state-heating {
+            border-color: var(--led-heating);
+            box-shadow: 0 0 26px rgba(255, 179, 0, 0.45), inset 0 0 18px rgba(255, 179, 0, 0.25);
+        }
+
+        .burner.state-hot {
+            border-color: var(--led-hot);
+            box-shadow: 0 0 32px rgba(255, 76, 76, 0.55), inset 0 0 22px rgba(255, 76, 76, 0.3);
+        }
+
+        .burner.state-done {
+            border-color: var(--led-done);
+            box-shadow: 0 0 28px rgba(52, 199, 89, 0.5), inset 0 0 18px rgba(52, 199, 89, 0.25);
+        }
+
+        .burner.state-alert {
+            border-color: var(--led-hot);
+            animation: ringAlert 0.45s infinite alternate;
+        }
+
+        .burner-num {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--md-sys-color-text-muted);
+        }
+
+        .burner-temp {
+            font-size: 20px;
+            font-weight: 700;
+            color: #fff;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .burner-sub {
+            font-size: 11px;
+            color: var(--md-sys-color-primary);
+            font-weight: 600;
+        }
+
+        /* Panel inferior de la estufa (4 perillas virtuales + botón Detener/Cancelar) */
+        .stove-physical-bar {
+            background: linear-gradient(180deg, #27272C, #1C1C20);
+            border-radius: 20px;
+            padding: 12px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+
+        .knobs-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .mini-knob {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #666, #2B2B30);
+            border: 2px solid var(--led-off);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 800;
+            color: #fff;
+            cursor: pointer;
+            transition: 0.25s;
+        }
+
+        .mini-knob.state-standby { border-color: var(--led-standby); box-shadow: 0 0 8px var(--led-standby); }
+        .mini-knob.state-heating { border-color: var(--led-heating); box-shadow: 0 0 8px var(--led-heating); }
+        .mini-knob.state-hot { border-color: var(--led-hot); box-shadow: 0 0 10px var(--led-hot); }
+        .mini-knob.state-done { border-color: var(--led-done); box-shadow: 0 0 10px var(--led-done); }
+        .mini-knob.state-alert { border-color: var(--led-hot); animation: ringAlert 0.45s infinite alternate; }
+
+        .btn-emergency-stop {
+            background: var(--md-sys-color-error-container);
+            color: var(--md-sys-color-on-error-container);
+            border: 1px solid rgba(255, 180, 171, 0.35);
+            border-radius: 14px;
+            padding: 8px 12px;
+            font-size: 11px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+        }
+
+        .btn-emergency-stop:active { transform: scale(0.95); }
+
+        /* Leyenda LED */
+        .led-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 11px;
+            color: var(--md-sys-color-text-muted);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: var(--md-sys-color-surface-container);
+            padding: 4px 9px;
+            border-radius: 100px;
+        }
+
+        .dot { width: 8px; height: 8px; border-radius: 50%; }
+
+        /* Controles de Temperatura */
+        .temp-hero {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 0;
+        }
+
+        .temp-display {
+            font-size: 58px;
+            font-weight: 300;
+            color: var(--md-sys-color-primary);
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .led-badge {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 12px;
+            border-radius: 100px;
+            background: var(--md-sys-color-surface-container);
+            color: var(--md-sys-color-text-muted);
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+            height: 36px;
+        }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 14px;
+            background: var(--md-sys-color-surface-container-high);
+            border-radius: 10px;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 28px;
+            width: 18px;
+            border-radius: 9px;
+            background: var(--md-sys-color-primary);
+            margin-top: -7px;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+        }
+
+        .preset-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .btn {
+            background-color: var(--md-sys-color-surface-container-high);
+            color: var(--md-sys-color-text);
+            border: none;
+            padding: 13px 14px;
+            border-radius: 18px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: 0.2s;
+        }
+
+        .btn:active { transform: scale(0.97); }
+        .btn.primary {
+            background-color: var(--md-sys-color-primary);
+            color: var(--md-sys-color-on-primary);
+        }
+        .btn.tonal {
+            background-color: var(--md-sys-color-primary-container);
+            color: var(--md-sys-color-on-primary-container);
+        }
+        .btn.danger {
+            background-color: var(--md-sys-color-error-container);
+            color: var(--md-sys-color-on-error-container);
+        }
+
+        /* Switches M3 */
+        .setting-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px;
+            background: var(--md-sys-color-surface-container);
+            border-radius: 20px;
+        }
+
+        .setting-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .setting-title {
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .setting-desc {
+            font-size: 12px;
+            color: var(--md-sys-color-text-muted);
+            line-height: 1.35;
+        }
+
+        .m3-switch {
+            position: relative;
+            width: 50px;
+            height: 30px;
+            flex-shrink: 0;
+        }
+
+        .m3-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .m3-slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background-color: var(--md-sys-color-surface-container-high);
+            border: 2px solid var(--md-sys-color-outline);
+            transition: 0.25s;
+            border-radius: 100px;
+        }
+
+        .m3-slider::before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 5px;
+            bottom: 5px;
+            background-color: var(--md-sys-color-text-muted);
+            transition: 0.25s;
+            border-radius: 50%;
+        }
+
+        .m3-switch input:checked + .m3-slider {
+            background-color: var(--md-sys-color-primary);
+            border-color: var(--md-sys-color-primary);
+        }
+
+        .m3-switch input:checked + .m3-slider::before {
+            transform: translateX(20px);
+            width: 20px;
+            height: 20px;
+            bottom: 3px;
+            background-color: var(--md-sys-color-on-primary);
+        }
+
+        /* Chips de selección */
+        .chip-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .chip {
+            padding: 8px 14px;
+            border-radius: 12px;
+            border: 1px solid var(--md-sys-color-outline);
+            background: var(--md-sys-color-surface-container);
+            color: var(--md-sys-color-text);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .chip.active {
+            background: var(--md-sys-color-primary-container);
+            color: var(--md-sys-color-on-primary-container);
+            border-color: var(--md-sys-color-primary);
+        }
+
+        /* Temporizador */
+        .timer-circle {
+            width: 185px;
+            height: 185px;
+            border-radius: 50%;
+            border: 6px solid var(--md-sys-color-surface-container-high);
+            border-top-color: var(--led-heating);
+            margin: 6px auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+        }
+
+        .timer-digits {
+            font-size: 40px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Stage List */
+        .stage-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 14px;
+            background: var(--md-sys-color-surface-container);
+            border-radius: 16px;
+            border-left: 4px solid var(--md-sys-color-primary);
+            font-size: 13px;
+        }
+
+        /* Bottom Navigation Bar (Móvil) */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 80px;
+            background: #1B1B1F;
+            border-top: 1px solid rgba(255,255,255,0.08);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            z-index: 40;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            color: var(--md-sys-color-text-muted);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            position: relative;
+            width: 64px;
+        }
+
+        .nav-pill {
+            width: 52px;
+            height: 28px;
+            border-radius: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+
+        .nav-item.active {
+            color: var(--md-sys-color-text);
+        }
+
+        .nav-item.active .nav-pill {
+            background: var(--md-sys-color-secondary-container);
+            color: var(--md-sys-color-on-secondary-container);
+        }
+
+        .badge-count {
+            position: absolute;
+            top: -2px;
+            right: 8px;
+            background: #FF4C4C;
+            color: #fff;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 1px 5px;
+            border-radius: 100px;
+        }
+
+        /* Modales */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.75);
+            backdrop-filter: blur(6px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 100;
+        }
+
+        .modal-backdrop.open { display: flex; }
+
+        .modal-card {
+            background: var(--md-sys-color-surface-container);
+            border-radius: 28px;
+            padding: 24px;
+            max-width: 400px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            border: 1px solid rgba(255,255,255,0.1);
+            animation: slideDown 0.25s ease;
+        }
+
+        .camera-feed {
+            background: #070709;
+            border-radius: 20px;
+            padding: 18px;
+            border: 1px solid #333;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .camera-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .cam-zone {
+            border: 1px dashed rgba(255,255,255,0.2);
+            border-radius: 14px;
+            padding: 12px;
+            text-align: center;
+            font-size: 12px;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 92px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #E5E1E6;
+            color: #1B1B1F;
+            padding: 10px 18px;
+            border-radius: 100px;
+            font-size: 13px;
+            font-weight: 600;
+            z-index: 90;
+            display: none;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+            white-space: nowrap;
+        }
+
+        @keyframes pulseBlue {
+            0% { box-shadow: 0 0 0 0 rgba(76, 141, 255, 0.5); }
+            70% { box-shadow: 0 0 0 8px rgba(76, 141, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(76, 141, 255, 0); }
+        }
+
+        @keyframes ringStandby {
+            0%, 100% { box-shadow: 0 0 8px rgba(76, 141, 255, 0.3); }
+            50% { box-shadow: 0 0 24px rgba(76, 141, 255, 0.85), inset 0 0 14px rgba(76, 141, 255, 0.4); }
+        }
+
+        @keyframes ringAlert {
+            from { box-shadow: 0 0 8px rgba(255, 76, 76, 0.3); border-color: #661A1A; }
+            to { box-shadow: 0 0 32px rgba(255, 76, 76, 0.95), inset 0 0 22px rgba(255, 76, 76, 0.5); border-color: #FF4C4C; }
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand-wrap">
+            <div class="logo">VORTEX</div>
+            <span class="model-tag">AuraCook VTX-EST-01 · Home</span>
+        </div>
+
+        <nav class="desktop-nav">
+            <button class="active" onclick="switchTab('stove', this)"><span class="material-symbols-rounded" style="font-size:18px;">stove</span>Estufa</button>
+            <button onclick="switchTab('timer', this)"><span class="material-symbols-rounded" style="font-size:18px;">timer</span>Rutinas</button>
+            <button onclick="switchTab('hood', this)"><span class="material-symbols-rounded" style="font-size:18px;">air</span>Campana</button>
+            <button onclick="switchTab('alerts', this)"><span class="material-symbols-rounded" style="font-size:18px;">notifications</span>Alertas</button>
+            <button onclick="switchTab('connect', this)"><span class="material-symbols-rounded" style="font-size:18px;">wifi</span>Conexión</button>
+        </nav>
+
+        <div class="header-actions">
+            <button class="icon-btn" id="childLockBtn" title="Bloqueo Infantil (Proc. 4.5)" onclick="toggleChildLock()">
+                <span class="material-symbols-rounded" id="childLockIcon">lock_open</span>
+            </button>
+            <div class="status-chip" onclick="switchTab('connect')">
+                <div class="status-dot" id="headerConnDot"></div>
+                <span id="headerConnText">Wi-Fi 2.4G</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Banner Global de Alerta Activa -->
+    <div class="alert-banner" id="globalAlertBanner">
+        <div class="alert-banner-top">
+            <span class="material-symbols-rounded" style="font-size: 26px;">warning</span>
+            <div style="flex:1;">
+                <div style="font-weight: 700; font-size: 14px;" id="bannerAlertTitle">Alerta Activa en Zona 3</div>
+                <div style="font-size: 12px; opacity: 0.9;" id="bannerAlertDesc">Temperatura crítica detectada por sensor IR.</div>
+            </div>
+        </div>
+        <div class="alert-banner-actions">
+            <button class="banner-btn dismiss" onclick="dismissActiveAlert()">Atender / Silenciar</button>
+            <button class="banner-btn action" onclick="promptRemoteShutoff(alertZoneId)">Apagar Zona</button>
+        </div>
+    </div>
+
+    <!-- PESTAÑA 1: ESTUFA Y CONTROL TÉRMICO -->
+    <section class="view-section active" id="view-stove">
+        <div class="stove-wrapper">
+            <div class="stove-top-info">
+                <span>Toca una zona para regular</span>
+                <span id="panDetectBadge" style="color: var(--led-done); font-weight: 600;">● Recipiente ferromagnético OK</span>
+            </div>
+
+            <div class="stove-grid">
+                <div class="burner" id="b1" onclick="selectBurner(1)">
+                    <span class="burner-num">Zona 1 · Tras. Izq</span>
+                    <span class="burner-temp" id="b1-temp">OFF</span>
+                    <span class="burner-sub" id="b1-sub">Apagada</span>
+                </div>
+                <div class="burner state-heating selected" id="b3" onclick="selectBurner(3)">
+                    <span class="burner-num">Zona 3 · Tras. Der</span>
+                    <span class="burner-temp" id="b3-temp">85°C</span>
+                    <span class="burner-sub" id="b3-sub">Calentando</span>
+                </div>
+                <div class="burner" id="b2" onclick="selectBurner(2)">
+                    <span class="burner-num">Zona 2 · Del. Izq</span>
+                    <span class="burner-temp" id="b2-temp">OFF</span>
+                    <span class="burner-sub" id="b2-sub">Apagada</span>
+                </div>
+                <div class="burner" id="b4" onclick="selectBurner(4)">
+                    <span class="burner-num">Zona 4 · Del. Der</span>
+                    <span class="burner-temp" id="b4-temp">OFF</span>
+                    <span class="burner-sub" id="b4-sub">Apagada</span>
+                </div>
+            </div>
+
+            <!-- Barra física simulada: 4 perillas + botón Detener/Cancelar -->
+            <div class="stove-physical-bar">
+                <div class="knobs-row">
+                    <div class="mini-knob" id="k1" onclick="selectBurner(1)" title="Perilla Zona 1">Z1</div>
+                    <div class="mini-knob" id="k2" onclick="selectBurner(2)" title="Perilla Zona 2">Z2</div>
+                    <div class="mini-knob state-heating" id="k3" onclick="selectBurner(3)" title="Perilla Zona 3">Z3</div>
+                    <div class="mini-knob" id="k4" onclick="selectBurner(4)" title="Perilla Zona 4">Z4</div>
+                </div>
+                <button class="btn-emergency-stop" onclick="promptEmergencyStopAll()">
+                    <span class="material-symbols-rounded" style="font-size:16px;">cancel</span>
+                    Detener Todo
+                </button>
+            </div>
+
+            <!-- Leyenda Oficial Anillos LED (Sección 7 Manual) -->
+            <div class="led-legend">
+                <div class="legend-item"><span class="dot" style="background:var(--led-standby);"></span>Espera/Vinculación</div>
+                <div class="legend-item"><span class="dot" style="background:var(--led-heating);"></span>Calentando</div>
+                <div class="legend-item"><span class="dot" style="background:var(--led-hot);"></span>Alta Temp.</div>
+                <div class="legend-item"><span class="dot" style="background:var(--led-done);"></span>Finalizado</div>
+            </div>
+        </div>
+
+        <!-- Panel Derecho / Inferior de Control -->
+        <div style="display:flex; flex-direction:column; gap:16px;">
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title" id="selectedBurnerTitle">Zona 3 · Trasera Derecha</div>
+                        <div class="card-subtitle" id="selectedBurnerNote">Sensor IR activo · Rango 40 °C a 250 °C</div>
+                    </div>
+                    <button class="btn tonal" style="padding: 8px 12px; border-radius: 14px;" onclick="switchTab('timer')">
+                        <span class="material-symbols-rounded" style="font-size:18px;">timer</span>
+                    </button>
+                </div>
+
+                <div class="temp-hero">
+                    <div class="temp-display" id="tempText">85°C</div>
+                    <div class="led-badge" id="ledStateLabel">Anillo Ámbar Dinámico · Calentando</div>
+                </div>
+
+                <input type="range" id="tempSlider" min="0" max="250" step="5" value="85" oninput="handleSliderInput(this.value)">
+
+                <div class="preset-row">
+                    <button class="btn" onclick="applyPreset(190)">
+                        <span class="material-symbols-rounded" style="font-size:18px; color:var(--led-hot);">local_fire_department</span>
+                        Sellado 190°
+                    </button>
+                    <button class="btn" onclick="applyPreset(85)">
+                        <span class="material-symbols-rounded" style="font-size:18px; color:var(--led-heating);">water_drop</span>
+                        Hervor 85°
+                    </button>
+                    <button class="btn" onclick="applyPreset(60)">
+                        <span class="material-symbols-rounded" style="font-size:18px; color:var(--led-done);">soup_kitchen</span>
+                        Tibio 60°
+                    </button>
+                </div>
+
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px;">
+                    <button class="btn" onclick="togglePanCompatibility()">
+                        <span class="material-symbols-rounded" style="font-size:18px;">skillet</span>
+                        Simular Recipiente
+                    </button>
+                    <button class="btn danger" onclick="promptRemoteShutoff(currentBurner)">
+                        <span class="material-symbols-rounded" style="font-size:18px;">power_settings_new</span>
+                        Apagado Remoto
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tarjeta Resumen Campana y Radar -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Campana y Radar 24 GHz</div>
+                    <span class="card-subtitle" id="hoodQuickBadge">Auto · Flujo Medio</span>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-title" id="radarPresenceText">Presencia detectada en zona</div>
+                        <div class="setting-desc" id="radarSubText">Radar mmWave activo (2.0 m · espera 3 min)</div>
+                    </div>
+                    <button class="btn tonal" style="padding:8px 12px;" onclick="toggleSimulatedPresence()">
+                        <span class="material-symbols-rounded" style="font-size:18px;">sensors</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- PESTAÑA 2: TEMPORIZADOR Y RUTINAS POR ETAPAS (Proc. 4.2) -->
+    <section class="view-section" id="view-timer">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <div class="card-title">Temporizador y Rutinas</div>
+                    <div class="card-subtitle" id="timerZoneLabel">Aplicado a Zona 3 · Trasera Derecha</div>
+                </div>
+                <span class="led-badge" id="timerStatusBadge">Listo</span>
+            </div>
+
+            <div class="timer-circle" id="timerRing">
+                <div class="timer-digits" id="timerDisplay">15:00</div>
+                <div class="card-subtitle" id="timerModeSub">Apagado automático al concluir</div>
+            </div>
+
+            <div class="chip-group" style="justify-content:center;">
+                <button class="chip" onclick="setTimerMinutes(1)">1 min</button>
+                <button class="chip" onclick="setTimerMinutes(5)">5 min</button>
+                <button class="chip active" onclick="setTimerMinutes(15)">15 min</button>
+                <button class="chip" onclick="setTimerMinutes(30)">30 min</button>
+                <button class="chip" onclick="addOneMinute()">+1 min</button>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <button class="btn primary" id="timerStartBtn" onclick="toggleTimer()">
+                    <span class="material-symbols-rounded">play_arrow</span> Iniciar
+                </button>
+                <button class="btn" onclick="resetTimer()">
+                    <span class="material-symbols-rounded">stop</span> Cancelar
+                </button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <div class="card-title">Rutina por Etapas (Manual 4.2)</div>
+                    <div class="card-subtitle">Cambia temperatura solo y finaliza en anillo verde</div>
+                </div>
+            </div>
+
+            <div class="stage-item">
+                <div>
+                    <strong>Etapa 1 · Sellado</strong>
+                    <div class="card-subtitle">190 °C durante 3 min</div>
+                </div>
+                <span class="material-symbols-rounded" style="color:var(--led-hot);">local_fire_department</span>
+            </div>
+            <div class="stage-item">
+                <div>
+                    <strong>Etapa 2 · Cocción / Hervor</strong>
+                    <div class="card-subtitle">85 °C durante 15 min</div>
+                </div>
+                <span class="material-symbols-rounded" style="color:var(--led-heating);">water_drop</span>
+            </div>
+            <div class="stage-item">
+                <div>
+                    <strong>Etapa 3 · Mantener Tibio</strong>
+                    <div class="card-subtitle">60 °C hasta finalizar</div>
+                </div>
+                <span class="material-symbols-rounded" style="color:var(--led-done);">soup_kitchen</span>
+            </div>
+
+            <button class="btn tonal" onclick="startStageRoutine()">
+                <span class="material-symbols-rounded">playlist_play</span> Ejecutar Rutina de 3 Etapas
+            </button>
+        </div>
+    </section>
+
+    <!-- PESTAÑA 3: CAMPANA INTELIGENTE VTX-CMP-01 (Proc. 4.3) -->
+    <section class="view-section" id="view-hood">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <div class="card-title">Campana VTX-CMP-01</div>
+                    <div class="card-subtitle">Extracción BLDC silenciosa (38–56 dB)</div>
+                </div>
+                <button class="btn tonal" style="padding:8px 12px;" onclick="openCameraModal()">
+                    <span class="material-symbols-rounded" style="font-size:18px;">videocam</span> Vista Cenital
+                </button>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <div class="setting-title">Sincronización Automática</div>
+                    <div class="setting-desc">Ajusta extracción al detectar calor y vapor</div>
+                </div>
+                <label class="m3-switch">
+                    <input type="checkbox" id="hoodAutoSwitch" checked onchange="toggleHoodAuto()">
+                    <span class="m3-slider"></span>
+                </label>
+            </div>
+
+            <div>
+                <div class="card-subtitle" style="margin-bottom:8px;">Velocidad de extracción manual:</div>
+                <div class="chip-group" id="hoodSpeedGroup">
+                    <button class="chip" onclick="setHoodSpeed('Apagada', this)">Apagada</button>
+                    <button class="chip" onclick="setHoodSpeed('Baja', this)">Baja</button>
+                    <button class="chip active" onclick="setHoodSpeed('Media', this)">Media</button>
+                    <button class="chip" onclick="setHoodSpeed('Alta', this)">Alta</button>
+                    <button class="chip" onclick="setHoodSpeed('Turbo', this)">Turbo</button>
+                </div>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <div class="setting-title">Iluminación LED Superior</div>
+                    <div class="setting-desc">Luz uniforme sin sombras sobre la vitrocerámica</div>
+                </div>
+                <label class="m3-switch">
+                    <input type="checkbox" id="hoodLightSwitch" checked onchange="showToast(this.checked ? 'Luz LED de campana encendida' : 'Luz LED apagada')">
+                    <span class="m3-slider"></span>
+                </label>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <div class="setting-title">Mantenimiento de Filtros (VTX-FLT-01)</div>
+                    <div class="setting-desc">Limpieza cada 15–30 días · Carbón activo al 88%</div>
+                </div>
+                <span class="led-badge" style="color:var(--led-done);">Óptimo</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- PESTAÑA 4: ALERTAS Y SEGURIDAD INTELIGENTE (Sección 5, 6.4, 6.6, 7) -->
+    <section class="view-section" id="view-alerts">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <div class="card-title">Gestión de Alertas</div>
+                    <div class="card-subtitle">Activa o desactiva avisos sonoros y notificaciones</div>
+                </div>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <div class="setting-title">Sistema Maestro de Alertas</div>
+                    <div class="setting-desc">Notificaciones push, avisos de estado y alertas críticas</div>
+                </div>
+                <label class="m3-switch">
+                    <input type="checkbox" id="masterAlertsSwitch" checked onchange="toggleMasterAlerts(this.checked)">
+                    <span class="m3-slider"></span>
+                </label>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <div class="setting-title">Detección de Derrame y Sobrecalentamiento</div>
+                    <div class="setting-desc">Anillo rojo parpadeante rápido al detectar líquido o exceso</div>
+                </div>
+                <label class="m3-switch">
+                    <input type="checkbox" id="spillDetectSwitch" checked onchange="showToast('Detección de derrames actualizada')">
+                    <span class="m3-slider"></span>
+                </label>
+            </div>
+
+            <div style="padding: 0 4px;">
+                <div class="card-subtitle" style="margin-bottom:6px;">Acción preventiva ante derrame (Proc. 6.1):</div>
+                <div class="chip-group">
+                    <button class="chip active" id="spillActionOff" onclick="setSpillAction('off')">Apagado total</button>
+                    <button class="chip" id="spillActionMin" onclick="setSpillAction('min')">Reducir a nivel mínimo</button>
+                </div>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <div class="setting-title">Radar de Ausencia (mmWave 24 GHz)</div>
+                    <div class="setting-desc">Baja potencia si no hay presencia frente a la estufa</div>
+                </div>
+                <label class="m3-switch">
+                    <input type="checkbox" id="radarAbsenceSwitch" checked onchange="showToast('Radar de ausencia actualizado')">
+                    <span class="m3-slider"></span>
+                </label>
+            </div>
+
+            <div style="padding: 0 4px; display:flex; flex-direction:column; gap:8px;">
+                <div style="display:flex; justify-content:space-between; font-size:12px;">
+                    <span>Distancia de detección radar:</span>
+                    <strong id="radarDistVal">2.0 m</strong>
+                </div>
+                <input type="range" min="1.0" max="2.5" step="0.5" value="2.0" oninput="document.getElementById('radarDistVal').innerText = parseFloat(this.value).toFixed(1) + ' m'">
+
+                <div class="card-subtitle">Tiempo de espera por ausencia:</div>
+                <div class="chip-group">
+                    <button class="chip active" id="abs3Btn" onclick="setAbsenceTime(3)">3 minutos</button>
+                    <button class="chip" id="abs5Btn" onclick="setAbsenceTime(5)">5 minutos</button>
+                </div>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <div class="setting-title">Hervor Automático</div>
+                    <div class="setting-desc">Detecta punto de ebullición para reducir potencia</div>
+                </div>
+                <label class="m3-switch">
+                    <input type="checkbox" onchange="showToast('Hervor automático ' + (this.checked ? 'activado' : 'desactivado'))">
+                    <span class="m3-slider"></span>
+                </label>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <div class="setting-title">Detección de Recipientes</div>
+                    <div class="setting-desc">Pone zona en azul pulsante si no hay sartén compatible</div>
+                </div>
+                <label class="m3-switch">
+                    <input type="checkbox" id="panDetectSwitch" checked>
+                    <span class="m3-slider"></span>
+                </label>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <button class="btn danger" onclick="triggerDemoAlert('derrame')">
+                    <span class="material-symbols-rounded" style="font-size:18px;">water_damage</span> Probar Derrame
+                </button>
+                <button class="btn" onclick="triggerDemoAlert('ausencia')">
+                    <span class="material-symbols-rounded" style="font-size:18px;">person_off</span> Probar Ausencia
+                </button>
+            </div>
+        </div>
+
+        <!-- Historial de Alertas (Fig. 6.6) -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">Historial Reciente</div>
+                <button class="btn" style="padding:6px 12px; font-size:12px;" onclick="clearAlertHistory()">Limpiar</button>
+            </div>
+            <div id="alertHistoryList" style="display:flex; flex-direction:column; gap:10px;">
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-title" style="color:var(--led-heating);">Apagado de Seguridad · Hace 15 min</div>
+                        <div class="setting-desc">Zona 1 apagada automáticamente tras inactividad prolongada.</div>
+                    </div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-title" style="color:var(--led-standby);">Campana Sincronizada · Hace 30 min</div>
+                        <div class="setting-desc">Extracción automática activada en Flujo Medio.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- PESTAÑA 5: MODO CONEXIÓN Y EMPAREJAMIENTO (Proc. 6.1, Sec. 5, Fig. 6.5) -->
+    <section class="view-section" id="view-connect">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <div class="card-title">Modo de Conexión</div>
+                    <div class="card-subtitle">Estufa VTX-EST-01 + Campana VTX-CMP-01</div>
+                </div>
+                <span class="led-badge" id="connCardBadge" style="color:var(--led-done);">En línea</span>
+            </div>
+
+            <div class="setting-row" style="cursor:pointer;" onclick="setConnectionMode('wifi')">
+                <div class="setting-info">
+                    <div class="setting-title">1. En Línea (Wi-Fi 2.4 GHz + Nube)</div>
+                    <div class="setting-desc">Control remoto total, alertas push y rutinas sincronizadas.</div>
+                </div>
+                <span class="material-symbols-rounded" id="chk-wifi" style="color:var(--led-done);">radio_button_checked</span>
+            </div>
+
+            <div class="setting-row" style="cursor:pointer;" onclick="setConnectionMode('local')">
+                <div class="setting-info">
+                    <div class="setting-title">2. Modo Local (Bluetooth LE 5.0 / Red LAN)</div>
+                    <div class="setting-desc">Si falla internet, la app controla la estufa localmente sin interrupción.</div>
+                </div>
+                <span class="material-symbols-rounded" id="chk-local" style="color:var(--md-sys-color-text-muted);">radio_button_unchecked</span>
+            </div>
+
+            <div class="setting-row" style="cursor:pointer;" onclick="setConnectionMode('offline')">
+                <div class="setting-info">
+                    <div class="setting-title">3. Sin Conexión (Solo Controles Físicos)</div>
+                    <div class="setting-desc">Perillas metálicas y botón Detener/Cancelar siguen operando al 100%.</div>
+                </div>
+                <span class="material-symbols-rounded" id="chk-offline" style="color:var(--md-sys-color-text-muted);">radio_button_unchecked</span>
+            </div>
+
+            <button class="btn primary" onclick="openPairingModal()">
+                <span class="material-symbols-rounded">bluetooth_searching</span> Vincular Nuevo Dispositivo (Proc. 6.1)
+            </button>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Información del Sistema</div>
+            <div class="card-subtitle" style="line-height:1.6;">
+                • <strong>Estufa:</strong> AuraCook VTX-EST-01 (7,000 W · 220V~ / 127V~ limitado)<br>
+                • <strong>Campana:</strong> VTX-CMP-01 (180 W · Radar mmWave 24 GHz + Sensor IR)<br>
+                • <strong>Seguridad:</strong> El apagado remoto solo apaga zonas activas; requiere perilla física para encender por norma de seguridad.
+            </div>
+        </div>
+    </section>
+
+    <!-- BARRA DE NAVEGACIÓN INFERIOR MÓVIL M3 -->
+    <nav class="bottom-nav">
+        <div class="nav-item active" id="nav-stove" onclick="switchTab('stove')">
+            <div class="nav-pill"><span class="material-symbols-rounded">stove</span></div>
+            <span>Estufa</span>
+        </div>
+        <div class="nav-item" id="nav-timer" onclick="switchTab('timer')">
+            <div class="nav-pill"><span class="material-symbols-rounded">timer</span></div>
+            <span>Rutinas</span>
+        </div>
+        <div class="nav-item" id="nav-hood" onclick="switchTab('hood')">
+            <div class="nav-pill"><span class="material-symbols-rounded">air</span></div>
+            <span>Campana</span>
+        </div>
+        <div class="nav-item" id="nav-alerts" onclick="switchTab('alerts')">
+            <div class="nav-pill"><span class="material-symbols-rounded">notifications</span></div>
+            <span class="badge-count" id="alertBadgeCount" style="display:none;">1</span>
+            <span>Alertas</span>
+        </div>
+        <div class="nav-item" id="nav-connect" onclick="switchTab('connect')">
+            <div class="nav-pill"><span class="material-symbols-rounded">wifi</span></div>
+            <span>Conexión</span>
+        </div>
+    </nav>
+
+    <!-- MODAL DE CONFIRMACIÓN APAGADO REMOTO (Fig. 6.7) -->
+    <div class="modal-backdrop" id="shutoffModal">
+        <div class="modal-card">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <span class="material-symbols-rounded" style="font-size:32px; color:var(--led-hot);">power_settings_new</span>
+                <div class="card-title" id="shutoffModalTitle">¿Apagar Zona?</div>
+            </div>
+            <p class="setting-desc" id="shutoffModalBody" style="font-size:14px;">
+                ¿Está seguro de que desea apagar esta zona de forma remota? Esto detendrá el calentamiento de inmediato.
+            </p>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:6px;">
+                <button class="btn" onclick="closeModal('shutoffModal')">Cancelar</button>
+                <button class="btn danger" id="confirmShutoffBtn">Apagar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE EMPAREJAMIENTO (Fig. 6.5 / Proc. 6.1) -->
+    <div class="modal-backdrop" id="pairingModal">
+        <div class="modal-card" style="text-align:center;">
+            <span class="material-symbols-rounded" style="font-size:48px; color:var(--led-standby); margin:0 auto;">bluetooth_connected</span>
+            <div class="card-title" id="pairingTitle">Emparejando con VORTEX...</div>
+            <p class="setting-desc" id="pairingDesc">
+                Mantenga presionado 3 segundos el botón frontal de la estufa hasta oír dos pitidos cortos. Conectando a Wi-Fi 2.4 GHz...
+            </p>
+            <div style="height:8px; background:#111; border-radius:100px; overflow:hidden;">
+                <div id="pairingProgress" style="width:20%; height:100%; background:var(--led-standby); transition:width 0.4s;"></div>
+            </div>
+            <button class="btn" onclick="closeModal('pairingModal')">Cerrar</button>
+        </div>
+    </div>
+
+    <!-- MODAL CÁMARA CENITAL (Proc. 4.3) -->
+    <div class="modal-backdrop" id="cameraModal">
+        <div class="modal-card">
+            <div class="card-header">
+                <div class="card-title">Vista Superior en Vivo</div>
+                <span class="led-badge" style="color:var(--led-hot);">● REC</span>
+            </div>
+            <div class="camera-feed">
+                <div class="camera-grid">
+                    <div class="cam-zone">Zona 1<br><strong id="camZ1">Libre</strong></div>
+                    <div class="cam-zone" style="border-color:var(--led-heating);">Zona 3<br><strong id="camZ3">Sartén · 85°C</strong></div>
+                    <div class="cam-zone">Zona 2<br><strong id="camZ2">Libre</strong></div>
+                    <div class="cam-zone">Zona 4<br><strong id="camZ4">Libre</strong></div>
+                </div>
+                <div class="card-subtitle" style="text-align:center;">Cámara integrada en campana VTX-CMP-01 · Iluminación LED activa</div>
+            </div>
+            <button class="btn primary" onclick="closeModal('cameraModal')">Cerrar Vista</button>
+        </div>
+    </div>
+
+    <div class="toast" id="toastBox"></div>
+
+    <script>
+        const zoneNames = {
+            1: "Zona 1 · Trasera Izquierda",
+            2: "Zona 2 · Delantera Izquierda",
+            3: "Zona 3 · Trasera Derecha",
+            4: "Zona 4 · Delantera Derecha"
+        };
+
+        const zones = {
+            1: { temp: 0, state: 'off', pan: true },
+            2: { temp: 0, state: 'off', pan: true },
+            3: { temp: 85, state: 'heating', pan: true },
+            4: { temp: 0, state: 'off', pan: true }
+        };
+
+        let currentBurner = 3;
+        let childLock = false;
+        let alertsEnabled = true;
+        let spillAction = 'off';
+        let absenceMinutes = 3;
+        let simulatedPresence = true;
+        let connectionMode = 'wifi';
+        let alertZoneId = 3;
+
+        // Timer state
+        let timerSeconds = 15 * 60;
+        let timerRunning = false;
+        let timerInterval = null;
+        let isRoutineActive = false;
+        let routineStep = 0;
+
+        function playTone(freq = 660, duration = 0.15) {
+            if (!alertsEnabled) return;
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.frequency.value = freq;
+                osc.type = 'sine';
+                gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toastBox');
+            t.innerText = msg;
+            t.style.display = 'block';
+            clearTimeout(t._timer);
+            t._timer = setTimeout(() => { t.style.display = 'none'; }, 2600);
+        }
+
+        function switchTab(tabId, desktopBtn) {
+            document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+            document.getElementById('view-' + tabId).classList.add('active');
+
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            const mobileNav = document.getElementById('nav-' + tabId);
+            if (mobileNav) mobileNav.classList.add('active');
+
+            document.querySelectorAll('.desktop-nav button').forEach(b => b.classList.remove('active'));
+            if (desktopBtn) {
+                desktopBtn.classList.add('active');
+            }
+        }
+
+        function selectBurner(id) {
+            currentBurner = id;
+            document.querySelectorAll('.burner').forEach(b => b.classList.remove('selected'));
+            document.getElementById('b' + id).classList.add('selected');
+            syncControlPanel();
+        }
+
+        function syncControlPanel() {
+            const z = zones[currentBurner];
+            document.getElementById('selectedBurnerTitle').innerText = zoneNames[currentBurner];
+            document.getElementById('timerZoneLabel').innerText = "Aplicado a " + zoneNames[currentBurner];
+            document.getElementById('tempSlider').value = z.temp;
+            document.getElementById('tempText').innerText = z.temp === 0 ? "OFF" : z.temp + "°C";
+
+            const badge = document.getElementById('ledStateLabel');
+            const panBadge = document.getElementById('panDetectBadge');
+
+            if (!z.pan) {
+                panBadge.innerText = "● Recipiente incompatible / ausente";
+                panBadge.style.color = "var(--led-standby)";
+            } else {
+                panBadge.innerText = "● Recipiente ferromagnético OK";
+                panBadge.style.color = "var(--led-done)";
+            }
+
+            const stateLabels = {
+                'off': 'Anillo Apagado · Zona en reposo',
+                'standby': 'Anillo Azul Pulsante · Esperando recipiente compatible',
+                'heating': 'Anillo Ámbar Dinámico · Calentando',
+                'hot': 'Anillo Rojo Fijo · Temperatura alcanzada / Alta potencia',
+                'done': 'Anillo Verde Fijo · Cocción finalizada',
+                'alert': 'Anillo Rojo Parpadeante · Alerta de seguridad activa'
+            };
+            badge.innerText = stateLabels[z.state] || stateLabels['off'];
+        }
+
+        function updateZoneVisuals(id) {
+            const z = zones[id];
+            const el = document.getElementById('b' + id);
+            const knob = document.getElementById('k' + id);
+            const tempEl = document.getElementById('b' + id + '-temp');
+            const subEl = document.getElementById('b' + id + '-sub');
+
+            el.className = 'burner' + (id === currentBurner ? ' selected' : '');
+            knob.className = 'mini-knob';
+
+            if (z.state !== 'off') {
+                el.classList.add('state-' + z.state);
+                knob.classList.add('state-' + z.state);
+            }
+
+            tempEl.innerText = z.temp === 0 ? 'OFF' : z.temp + '°C';
+            const subMap = {
+                'off': 'Apagada',
+                'standby': 'Sin olla',
+                'heating': 'Calentando',
+                'hot': 'Alta temp.',
+                'done': 'Listo',
+                'alert': '¡Alerta!'
+            };
+            subEl.innerText = subMap[z.state];
+
+            // Actualizar cámara cenital
+            const camEl = document.getElementById('camZ' + id);
+            if (camEl) {
+                camEl.innerText = z.temp === 0 ? 'Libre' : (z.pan ? `Sartén · ${z.temp}°C` : 'Sin sartén');
+            }
+
+            if (id === currentBurner) syncControlPanel();
+        }
+
+        function checkCanOperate(targetTemp) {
+            if (connectionMode === 'offline') {
+                showToast("Sin conexión: usa las perillas físicas de la estufa");
+                return false;
+            }
+            if (childLock && targetTemp > 0) {
+                showToast("Bloqueo infantil activo: desactívalo en el candado superior");
+                return false;
+            }
+            return true;
+        }
+
+        function handleSliderInput(rawVal) {
+            let val = parseInt(rawVal, 10);
+            // El manual especifica rango de 40 °C a 250 °C (0 °C apaga)
+            if (val > 0 && val < 40) {
+                val = 40;
+                document.getElementById('tempSlider').value = 40;
+            }
+            setZoneTemperature(currentBurner, val);
+        }
+
+        function applyPreset(temp) {
+            setZoneTemperature(currentBurner, temp);
+        }
+
+        function setZoneTemperature(id, temp) {
+            if (!checkCanOperate(temp)) {
+                syncControlPanel();
+                return;
+            }
+
+            const z = zones[id];
+            z.temp = temp;
+
+            if (temp === 0) {
+                z.state = 'off';
+            } else if (!z.pan && document.getElementById('panDetectSwitch').checked) {
+                z.state = 'standby';
+                showToast("Recipiente incompatible: anillo azul pulsante");
+            } else if (temp >= 140) {
+                z.state = 'hot';
+            } else {
+                z.state = 'heating';
+            }
+
+            updateZoneVisuals(id);
+            updateHoodAuto();
+        }
+
+        function togglePanCompatibility() {
+            const z = zones[currentBurner];
+            z.pan = !z.pan;
+            if (z.temp > 0) {
+                z.state = z.pan ? (z.temp >= 140 ? 'hot' : 'heating') : 'standby';
+            }
+            updateZoneVisuals(currentBurner);
+            showToast(z.pan ? "Recipiente ferromagnético colocado" : "Recipiente retirado / incompatible");
+        }
+
+        function toggleChildLock() {
+            childLock = !childLock;
+            const btn = document.getElementById('childLockBtn');
+            const icon = document.getElementById('childLockIcon');
+            btn.classList.toggle('active-lock', childLock);
+            icon.innerText = childLock ? 'lock' : 'lock_open';
+            showToast(childLock ? "Bloqueo infantil activado" : "Bloqueo infantil desactivado");
+        }
+
+        /* Apagado Remoto (Proc. 6.2 & Fig. 6.7) */
+        function promptRemoteShutoff(id) {
+            if (zones[id].temp === 0 && zones[id].state === 'off') {
+                showToast("Esta zona ya está apagada");
+                return;
+            }
+            document.getElementById('shutoffModalTitle').innerText = `¿Apagar ${zoneNames[id]}?`;
+            document.getElementById('shutoffModalBody').innerText =
+                `¿Está seguro de que desea apagar '${zoneNames[id]}' de forma remota? Esto detendrá el calentamiento de inmediato.`;
+            document.getElementById('confirmShutoffBtn').onclick = () => {
+                zones[id].temp = 0;
+                zones[id].state = 'off';
+                updateZoneVisuals(id);
+                updateHoodAuto();
+                dismissActiveAlert();
+                closeModal('shutoffModal');
+                playTone(440, 0.2);
+                showToast(`${zoneNames[id]} apagada remotamente`);
+            };
+            document.getElementById('shutoffModal').classList.add('open');
+        }
+
+        function promptEmergencyStopAll() {
+            document.getElementById('shutoffModalTitle').innerText = "Detener / Cancelar Todo";
+            document.getElementById('shutoffModalBody').innerText =
+                "Se interrumpirá el calentamiento en las 4 zonas de forma inmediata (equivalente al botón físico Detener/Cancelar).";
+            document.getElementById('confirmShutoffBtn').onclick = () => {
+                [1, 2, 3, 4].forEach(id => {
+                    zones[id].temp = 0;
+                    zones[id].state = 'off';
+                    updateZoneVisuals(id);
+                });
+                resetTimer();
+                dismissActiveAlert();
+                updateHoodAuto();
+                closeModal('shutoffModal');
+                playTone(380, 0.25);
+                showToast("Todas las zonas detenidas");
+            };
+            document.getElementById('shutoffModal').classList.add('open');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('open');
+        }
+
+        /* Temporizador y Rutinas (Proc. 4.2) */
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60).toString().padStart(2, '0');
+            const s = (sec % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function setTimerMinutes(mins) {
+            timerSeconds = mins * 60;
+            isRoutineActive = false;
+            document.getElementById('timerDisplay').innerText = formatTime(timerSeconds);
+            document.getElementById('timerModeSub').innerText = "Apagado automático al concluir";
+        }
+
+        function addOneMinute() {
+            timerSeconds += 60;
+            document.getElementById('timerDisplay').innerText = formatTime(timerSeconds);
+        }
+
+        function toggleTimer() {
+            if (!checkCanOperate(60)) return;
+            if (zones[currentBurner].temp === 0) {
+                setZoneTemperature(currentBurner, 85);
+            }
+            if (timerRunning) {
+                clearInterval(timerInterval);
+                timerRunning = false;
+                document.getElementById('timerStartBtn').innerHTML = '<span class="material-symbols-rounded">play_arrow</span> Reanudar';
+                document.getElementById('timerStatusBadge').innerText = 'Pausado';
+            } else {
+                timerRunning = true;
+                document.getElementById('timerStartBtn').innerHTML = '<span class="material-symbols-rounded">pause</span> Pausar';
+                document.getElementById('timerStatusBadge').innerText = isRoutineActive ? `Etapa ${routineStep}/3` : 'En curso';
+                timerInterval = setInterval(() => {
+                    if (timerSeconds > 0) {
+                        timerSeconds--;
+                        document.getElementById('timerDisplay').innerText = formatTime(timerSeconds);
+                    } else {
+                        completeTimerCycle();
+                    }
+                }, 1000);
+            }
+        }
+
+        function startStageRoutine() {
+            if (!checkCanOperate(190)) return;
+            isRoutineActive = true;
+            routineStep = 1;
+            setZoneTemperature(currentBurner, 190);
+            timerSeconds = 10; // Simulación rápida de 10s para demostración en clase
+            document.getElementById('timerDisplay').innerText = formatTime(timerSeconds);
+            document.getElementById('timerModeSub').innerText = "Etapa 1/3: Sellado 190 °C (demo acelerada)";
+            if (timerRunning) clearInterval(timerInterval);
+            timerRunning = false;
+            toggleTimer();
+            showToast("Rutina por etapas iniciada en " + zoneNames[currentBurner]);
+        }
+
+        function completeTimerCycle() {
+            if (isRoutineActive && routineStep === 1) {
+                routineStep = 2;
+                setZoneTemperature(currentBurner, 85);
+                timerSeconds = 10;
+                document.getElementById('timerModeSub').innerText = "Etapa 2/3: Hervor 85 °C";
+                document.getElementById('timerStatusBadge').innerText = "Etapa 2/3";
+                playTone(740, 0.15);
+                return;
+            }
+            if (isRoutineActive && routineStep === 2) {
+                routineStep = 3;
+                setZoneTemperature(currentBurner, 60);
+                timerSeconds = 8;
+                document.getElementById('timerModeSub').innerText = "Etapa 3/3: Mantener Tibio 60 °C";
+                document.getElementById('timerStatusBadge').innerText = "Etapa 3/3";
+                playTone(740, 0.15);
+                return;
+            }
+
+            clearInterval(timerInterval);
+            timerRunning = false;
+            isRoutineActive = false;
+            zones[currentBurner].temp = 0;
+            zones[currentBurner].state = 'done'; // Verde fijo: Cocción finalizada
+            updateZoneVisuals(currentBurner);
+            document.getElementById('timerStartBtn').innerHTML = '<span class="material-symbols-rounded">play_arrow</span> Iniciar';
+            document.getElementById('timerStatusBadge').innerText = 'Finalizado';
+            playTone(880, 0.35);
+            if (alertsEnabled) {
+                addAlertHistory("Cocción Finalizada", `${zoneNames[currentBurner]} completó su tiempo. Anillo verde fijo.`);
+                showToast("¡Cocción finalizada! Anillo verde fijo");
+            }
+        }
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            timerRunning = false;
+            isRoutineActive = false;
+            timerSeconds = 15 * 60;
+            document.getElementById('timerDisplay').innerText = "15:00";
+            document.getElementById('timerStartBtn').innerHTML = '<span class="material-symbols-rounded">play_arrow</span> Iniciar';
+            document.getElementById('timerStatusBadge').innerText = 'Listo';
+        }
+
+        /* Campana Inteligente */
+        function toggleHoodAuto() {
+            const isAuto = document.getElementById('hoodAutoSwitch').checked;
+            if (isAuto) {
+                const activeCount = Object.values(zones).filter(z => z.temp > 0).length;
+                const level = activeCount === 0 ? "En espera" : (activeCount === 1 ? "Flujo Medio" : "Flujo Alto");
+                document.getElementById('hoodQuickBadge').innerText = `Auto · ${level}`;
+            }
+        }
+
+        function setHoodSpeed(speed, btn) {
+            document.getElementById('hoodAutoSwitch').checked = false;
+            document.querySelectorAll('#hoodSpeedGroup .chip').forEach(c => c.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('hoodQuickBadge').innerText = `Manual · ${speed}`;
+            showToast(`Campana en velocidad ${speed}`);
+        }
+
+        function openCameraModal() {
+            document.getElementById('cameraModal').classList.add('open');
+        }
+
+        /* Alertas y Sensores */
+        function toggleMasterAlerts(enabled) {
+            alertsEnabled = enabled;
+            if (!enabled) {
+                dismissActiveAlert();
+                showToast("Alertas y notificaciones desactivadas");
+            } else {
+                showToast("Alertas y notificaciones activadas");
+            }
+        }
+
+        function setSpillAction(mode) {
+            spillAction = mode;
+            document.getElementById('spillActionOff').classList.toggle('active', mode === 'off');
+            document.getElementById('spillActionMin').classList.toggle('active', mode === 'min');
+            showToast(mode === 'off' ? "Acción derrame: Apagado total" : "Acción derrame: Reducción a mínimo");
+        }
+
+        function setAbsenceTime(mins) {
+            absenceMinutes = mins;
+            document.getElementById('abs3Btn').classList.toggle('active', mins === 3);
+            document.getElementById('abs5Btn').classList.toggle('active', mins === 5);
+            document.getElementById('radarSubText').innerText = `Radar mmWave activo (espera ${mins} min)`;
+        }
+
+        function toggleSimulatedPresence() {
+            simulatedPresence = !simulatedPresence;
+            if (!simulatedPresence) {
+                document.getElementById('radarPresenceText').innerText = "Sin presencia frente a la estufa";
+                triggerDemoAlert('ausencia');
+            } else {
+                document.getElementById('radarPresenceText').innerText = "Presencia detectada en zona";
+                if (zones[alertZoneId].state === 'alert') {
+                    zones[alertZoneId].state = zones[alertZoneId].temp >= 140 ? 'hot' : 'heating';
+                    updateZoneVisuals(alertZoneId);
+                }
+                dismissActiveAlert();
+                showToast("Presencia detectada: temperatura reanudada");
+            }
+        }
+
+        function triggerDemoAlert(type) {
+            alertZoneId = currentBurner;
+            if (zones[alertZoneId].temp === 0) {
+                zones[alertZoneId].temp = 125;
+            }
+            zones[alertZoneId].state = 'alert';
+            updateZoneVisuals(alertZoneId);
+
+            const title = type === 'derrame'
+                ? `Alerta de Derrame / Sobrecalentamiento (${zoneNames[alertZoneId]})`
+                : `Ausencia Prolongada > ${absenceMinutes} min (${zoneNames[alertZoneId]})`;
+            const desc = type === 'derrame'
+                ? `Anillo rojo parpadeante rápido. Acción configurada: ${spillAction === 'off' ? 'Apagado total' : 'Reducción a 40 °C'}.`
+                : `Radar mmWave 24 GHz redujo potencia preventivamente. Acérquese para reactivar.`;
+
+            addAlertHistory(title, desc);
+
+            if (alertsEnabled) {
+                document.getElementById('bannerAlertTitle').innerText = title;
+                document.getElementById('bannerAlertDesc').innerText = desc;
+                document.getElementById('globalAlertBanner').classList.add('visible');
+                const badge = document.getElementById('alertBadgeCount');
+                badge.style.display = 'inline-block';
+                playTone(920, 0.3);
+            } else {
+                showToast("Evento registrado (notificaciones silenciadas)");
+            }
+        }
+
+        function dismissActiveAlert() {
+            document.getElementById('globalAlertBanner').classList.remove('visible');
+            document.getElementById('alertBadgeCount').style.display = 'none';
+        }
+
+        function addAlertHistory(title, desc) {
+            const list = document.getElementById('alertHistoryList');
+            const item = document.createElement('div');
+            item.className = 'setting-row';
+            item.innerHTML = `<div class="setting-info">
+                <div class="setting-title" style="color:var(--led-hot);">${title} · Ahora</div>
+                <div class="setting-desc">${desc}</div>
+            </div>`;
+            list.prepend(item);
+        }
+
+        function clearAlertHistory() {
+            document.getElementById('alertHistoryList').innerHTML =
+                '<div class="card-subtitle" style="text-align:center; padding:12px;">Sin alertas recientes</div>';
+        }
+
+        /* Modo Conexión y Emparejamiento */
+        function setConnectionMode(mode) {
+            connectionMode = mode;
+            ['wifi', 'local', 'offline'].forEach(m => {
+                const icon = document.getElementById('chk-' + m);
+                icon.innerText = m === mode ? 'radio_button_checked' : 'radio_button_unchecked';
+                icon.style.color = m === mode ? 'var(--led-done)' : 'var(--md-sys-color-text-muted)';
+            });
+
+            const dot = document.getElementById('headerConnDot');
+            const txt = document.getElementById('headerConnText');
+            const badge = document.getElementById('connCardBadge');
+
+            dot.className = 'status-dot';
+            if (mode === 'wifi') {
+                txt.innerText = 'Wi-Fi 2.4G';
+                badge.innerText = 'En línea';
+                badge.style.color = 'var(--led-done)';
+                showToast("Conectado por Wi-Fi 2.4 GHz");
+            } else if (mode === 'local') {
+                dot.classList.add('local');
+                txt.innerText = 'Modo Local';
+                badge.innerText = 'BLE / LAN Local';
+                badge.style.color = 'var(--led-standby)';
+                showToast("Modo Local activo (Bluetooth LE / LAN sin internet)");
+            } else {
+                dot.classList.add('offline');
+                txt.innerText = 'Sin Conexión';
+                badge.innerText = 'Solo Físico';
+                badge.style.color = 'var(--led-hot)';
+                showToast("Sin conexión: perillas físicas siguen activas");
+            }
+        }
+
+        function openPairingModal() {
+            const modal = document.getElementById('pairingModal');
+            const bar = document.getElementById('pairingProgress');
+            const title = document.getElementById('pairingTitle');
+            const desc = document.getElementById('pairingDesc');
+            modal.classList.add('open');
+            bar.style.width = '25%';
+            title.innerText = 'Buscando VTX-EST-01...';
+            desc.innerText = 'Mantenga 3 s el botón frontal hasta oír dos pitidos cortos...';
+            playTone(580, 0.1);
+
+            setTimeout(() => {
+                bar.style.width = '70%';
+                title.innerText = 'Sincronizando Wi-Fi 2.4 GHz...';
+                desc.innerText = 'Configurando parámetros de seguridad y radar mmWave...';
+                playTone(680, 0.1);
+            }, 1100);
+
+            setTimeout(() => {
+                bar.style.width = '100%';
+                title.innerText = '¡VORTEX Vinculado!';
+                desc.innerText = 'Anillos en azul tenue. Estufa VTX-EST-01 y Campana VTX-CMP-01 en línea.';
+                setConnectionMode('wifi');
+                playTone(880, 0.2);
+            }, 2200);
+        }
+
+        // Inicializar vistas
+        [1, 2, 3, 4].forEach(updateZoneVisuals);
+    </script>
+</body>
+</html>
