@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>16:9 ASCII Swing — Currents Edition</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #030306;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-family: "JetBrains Mono", "Fira Code", "Cascadia Code", Consolas, monospace;
+      user-select: none;
+      touch-action: none;
+    }
+    /* Marco estricto 16:9 centrado */
+    .stage-16-9 {
+      position: relative;
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      background: #050408;
+      box-shadow: 0 0 48px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    .telemetry-top {
+      position: absolute;
+      top: 14px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      justify-content: space-between;
+      color: rgba(235, 232, 248, 0.78);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .telemetry-bottom {
+      position: absolute;
+      left: 18px;
+      bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      color: rgba(235, 232, 248, 0.74);
+      font-size: 11px;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .controls {
+      position: absolute;
+      right: 16px;
+      bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 7px;
+      transition: opacity 0.25s ease;
+    }
+    button {
+      background: rgba(14, 14, 24, 0.82);
+      color: #f2eefc;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: all 0.18s ease;
+    }
+    button:hover {
+      background: rgba(36, 30, 56, 0.95);
+      border-color: rgba(255, 175, 205, 0.75);
+    }
+    .drop-overlay {
+      position: absolute;
+      inset: 12px;
+      border: 2px dashed rgba(255, 165, 200, 0.75);
+      border-radius: 12px;
+      background: rgba(8, 8, 16, 0.82);
+      color: #ffe4ef;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      pointer-events: none;
+    }
+    .drop-overlay.active {
+      display: flex;
+    }
+    .hidden {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-16-9" id="stage">
+    <canvas id="scene"></canvas>
+
+    <div class="telemetry-top" id="topHud">
+      <div id="statusHud">aspect 16:9   waves: on   source: built-in</div>
+      <div>swing_currents.ascii</div>
+    </div>
+
+    <div class="telemetry-bottom" id="botHud">
+      <div id="gridHud">grid 192×62   let it happen</div>
+      <div>Arrastra o pega (Ctrl+V) la foto · Mueve cursor para ondular · [H] ocultar UI</div>
+    </div>
+
+    <div class="controls" id="controls">
+      <button id="btnLoad">Cargar foto</button>
+      <button id="btnPalette">Estilo: Original + Ondas</button>
+      <button id="btnExport">Guardar PNG 16:9</button>
+      <button id="btnHide">Ocultar UI</button>
+    </div>
+
+    <div class="drop-overlay" id="dropOverlay">SUELTA LA IMAGEN AQUÍ PARA CONVERTIR A ASCII 16:9</div>
+    <input type="file" id="fileInput" accept="image/*" style="display:none" />
+  </div>
+
+  <script>
+    const stage = document.getElementById("stage");
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d", { alpha: false });
+    const statusHud = document.getElementById("statusHud");
+    const gridHud = document.getElementById("gridHud");
+    const topHud = document.getElementById("topHud");
+    const botHud = document.getElementById("botHud");
+    const controlsEl = document.getElementById("controls");
+    const dropOverlay = document.getElementById("dropOverlay");
+    const fileInput = document.getElementById("fileInput");
+
+    const RAMP = " .'`^\",:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+
+    // Rejilla fija 16:9 de alta definición (192 cols x 62 rows con celda ~7x12 px)
+    const COLS = 192;
+    const ROWS = 62;
+
+    const clamp = (v, min, max) => (v < min ? min : v > max ? max : v);
+    const mix = (a, b, t) => a + (b - a) * t;
+    const smoothstep = (e0, e1, x) => {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+
+    // Paleta Currents
+    const PURPLE = [72, 34, 118];
+    const LILAC  = [178, 128, 226];
+    const RED    = [238, 42, 64];
+    const ORANGE = [255, 138, 48];
+    const GOLD   = [255, 218, 92];
+
+    const MODES = [
+      { id: "original", label: "Estilo: Original + Ondas" },
+      { id: "currents", label: "Estilo: Currents Violeta" },
+      { id: "nocturne", label: "Estilo: Nocturno Neón" }
+    ];
+    let modeIdx = 0;
+
+    // Buffer fuente muestreado en 192x62 (RGBA + mapa de cielo + bordes Sobel)
+    const srcCanvas = document.createElement("canvas");
+    srcCanvas.width = COLS;
+    srcCanvas.height = ROWS;
+    const srcCtx = srcCanvas.getContext("2d", { willReadFrequently: true });
+
+    let sampledPixels = new Uint8ClampedArray(COLS * ROWS * 4);
+    let edgeMap = new Float32Array(COLS * ROWS);
+    let skyMask = new Float32Array(COLS * ROWS);
+    let usingExternalPhoto = false;
+
+    // Distancia de punto (px, py) a segmento (ax, ay)-(bx, by)
+    function distToSegment(px, py, ax, ay, bx, by) {
+      const vx = bx - ax;
+      const vy = by - ay;
+      const wx = px - ax;
+      const wy = py - ay;
+      const len2 = vx * vx + vy * vy || 1e-6;
+      const t = clamp((wx * vx + wy * vy) / len2, 0, 1);
+      return {
+        dist: Math.hypot(px - (ax + t * vx), py - (ay + t * vy)),
+        t
+      };
+    }
+
+    // Dibuja una cápsula suave en el canvas fuente para la reconstrucción integrada
+    function drawCapsule(c, x0, y0, x1, y1, r0, r1, color) {
+      const steps = 36;
+      c.fillStyle = color;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const x = mix(x0, x1, t);
+        const y = mix(y0, y1, t);
+        const r = mix(r0, r1, t);
+        c.beginPath();
+        c.arc(x, y, r, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+
+    // Reconstrucción fiel de la composición 16:9 cuando aún no se carga el archivo local
+    function renderBuiltInScene() {
+      const w = COLS * 4;
+      const h = ROWS * 4;
+      const off = document.createElement("canvas");
+      off.width = w;
+      off.height = h;
+      const c = off.getContext("2d");
+
+      // Cielo azul suave con nubes tenues
+      const skyGrad = c.createLinearGradient(0, 0, w * 0.85, h);
+      skyGrad.addColorStop(0, "#5e87a1");
+      skyGrad.addColorStop(0.55, "#7ea3b8");
+      skyGrad.addColorStop(1, "#9ab8c8");
+      c.fillStyle = skyGrad;
+      c.fillRect(0, 0, w, h);
+
+      // Nubes diagonales suaves
+      c.strokeStyle = "rgba(225, 238, 245, 0.24)";
+      c.lineWidth = h * 0.06;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(w * 0.42, h * 0.08);
+      c.quadraticCurveTo(w * 0.68, h * 0.28, w * 0.56, h * 0.56);
+      c.stroke();
+
+      c.beginPath();
+      c.moveTo(w * 0.25, h * 0.72);
+      c.quadraticCurveTo(w * 0.58, h * 0.78, w * 0.88, h * 0.94);
+      c.stroke();
+
+      // Cadenas del columpio desde arriba-izquierda
+      function drawChain(x0, y0, x1, y1) {
+        const links = 34;
+        for (let i = 0; i <= links; i++) {
+          const t = i / links;
+          const x = mix(x0, x1, t);
+          const y = mix(y0, y1, t);
+          c.fillStyle = i % 2 === 0 ? "#242c35" : "#8899a6";
+          c.beginPath();
+          c.ellipse(x, y, 2.3, 1.3, 0.95, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+      drawChain(w * 0.22, 0, w * 0.37, h * 0.43);
+      drawChain(w * 0.36, 0, w * 0.47, h * 0.41);
+
+      // Pierna izquierda extendida hacia arriba + calceta blanca + zapato negro
+      drawCapsule(c, w * 0.47, h * 0.38, w * 0.49, h * 0.20, 12, 8.5, "#d89c7c");
+      drawCapsule(c, w * 0.49, h * 0.20, w * 0.492, h * 0.14, 8.2, 7.2, "#ecebe8");
+      drawCapsule(c, w * 0.492, h * 0.14, w * 0.492, h * 0.085, 7.2, 6.0, "#141418");
+
+      // Pierna derecha flexionada + calceta blanca + tacón negro
+      drawCapsule(c, w * 0.49, h * 0.39, w * 0.53, h * 0.28, 12.5, 9.5, "#cf9170");
+      drawCapsule(c, w * 0.53, h * 0.28, w * 0.58, h * 0.39, 9.5, 7.5, "#d89c7c");
+      drawCapsule(c, w * 0.58, h * 0.39, w * 0.615, h * 0.44, 7.5, 6.2, "#ecebe8");
+      // Zapato con tacón
+      drawCapsule(c, w * 0.605, h * 0.43, w * 0.655, h * 0.495, 6.5, 4.5, "#111115");
+      drawCapsule(c, w * 0.595, h * 0.445, w * 0.59, h * 0.495, 3.2, 2.5, "#111115");
+
+      // Asiento del columpio
+      drawCapsule(c, w * 0.37, h * 0.43, w * 0.41, h * 0.445, 3.5, 3.5, "#30363d");
+      drawCapsule(c, w * 0.515, h * 0.36, w * 0.525, h * 0.45, 3.5, 3.5, "#282e35");
+
+      // Vestido rosa pastel invertido
+      c.fillStyle = "#f29ea6";
+      c.beginPath();
+      c.moveTo(w * 0.41, h * 0.43);
+      c.quadraticCurveTo(w * 0.47, h * 0.38, w * 0.52, h * 0.43);
+      c.lineTo(w * 0.545, h * 0.63);
+      c.lineTo(w * 0.43, h * 0.64);
+      c.closePath();
+      c.fill();
+
+      // Pliegues y sombras del vestido
+      c.fillStyle = "#df828c";
+      c.beginPath();
+      c.moveTo(w * 0.41, h * 0.44);
+      c.quadraticCurveTo(w * 0.44, h * 0.52, w * 0.49, h * 0.51);
+      c.lineTo(w * 0.45, h * 0.63);
+      c.closePath();
+      c.fill();
+
+      // Cuello blanco Peter Pan
+      c.fillStyle = "#f5efe6";
+      c.beginPath();
+      c.ellipse(w * 0.49, h * 0.64, 24, 11, -0.1, 0, Math.PI * 2);
+      c.fill();
+
+      // Escote y cuello
+      drawCapsule(c, w * 0.485, h * 0.63, w * 0.495, h * 0.72, 10, 8.5, "#d79878");
+
+      // Brazos sosteniendo las cadenas
+      drawCapsule(c, w * 0.435, h * 0.60, w * 0.375, h * 0.44, 7.5, 6.2, "#d89b7b");
+      drawCapsule(c, w * 0.535, h * 0.59, w * 0.485, h * 0.42, 7.5, 6.2, "#cf9070");
+      // Puños blancos de las mangas
+      drawCapsule(c, w * 0.435, h * 0.60, w * 0.42, h * 0.565, 8.5, 8.0, "#f3ede4");
+      drawCapsule(c, w * 0.535, h * 0.59, w * 0.525, h * 0.555, 8.5, 8.0, "#f3ede4");
+
+      // Cabello oscuro suelto al viento
+      c.fillStyle = "#16141b";
+      c.beginPath();
+      c.moveTo(w * 0.46, h * 0.74);
+      c.quadraticCurveTo(w * 0.53, h * 0.67, w * 0.62, h * 0.74);
+      c.quadraticCurveTo(w * 0.64, h * 0.83, w * 0.54, h * 0.86);
+      c.quadraticCurveTo(w * 0.46, h * 0.85, w * 0.46, h * 0.74);
+      c.fill();
+
+      // Rostro invertido
+      drawCapsule(c, w * 0.492, h * 0.72, w * 0.495, h * 0.785, 10.5, 9.5, "#dba080");
+
+      processSourceImage(off, false);
+    }
+
+    // Procesa cualquier imagen (o el canvas integrado) a una rejilla 16:9 con detección de cielo y bordes
+    function processSourceImage(imgSource, isExternal = true) {
+      const iw = imgSource.videoWidth || imgSource.naturalWidth || imgSource.width;
+      const ih = imgSource.videoHeight || imgSource.naturalHeight || imgSource.height;
+      if (!iw || !ih) return;
+
+      // Recorte centrado 16:9 (cover) para respetar siempre la proporción panorámica
+      const targetAspect = 16 / 9;
+      const srcAspect = iw / ih;
+      let sx = 0, sy = 0, sw = iw, sh = ih;
+      if (srcAspect > targetAspect) {
+        sw = ih * targetAspect;
+        sx = (iw - sw) * 0.5;
+      } else {
+        sh = iw / targetAspect;
+        sy = (ih - sh) * 0.5;
+      }
+
+      srcCtx.clearRect(0, 0, COLS, ROWS);
+      srcCtx.drawImage(imgSource, sx, sy, sw, sh, 0, 0, COLS, ROWS);
+
+      const imgData = srcCtx.getImageData(0, 0, COLS, ROWS).data;
+      sampledPixels = imgData;
+      usingExternalPhoto = isExternal;
+
+      const lumGrid = new Float32Array(COLS * ROWS);
+      for (let i = 0; i < COLS * ROWS; i++) {
+        const o = i * 4;
+        const r = imgData[o];
+        const g = imgData[o + 1];
+        const b = imgData[o + 2];
+        lumGrid[i] = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+        // Máscara de cielo (tonos azulados/celestes suaves)
+        const blueDom = (b - r) / 255;
+        const midBrightness = smoothstep(0.28, 0.52, lumGrid[i]) * (1 - smoothstep(0.84, 0.96, lumGrid[i]));
+        skyMask[i] = clamp(smoothstep(0.03, 0.14, blueDom) * midBrightness, 0, 1);
+      }
+
+      // Filtro Sobel para resaltar cadenas, silueta, vestido y zapatos
+      for (let y = 1; y < ROWS - 1; y++) {
+        for (let x = 1; x < COLS - 1; x++) {
+          const idx = y * COLS + x;
+          const gx =
+            -lumGrid[idx - COLS - 1] + lumGrid[idx - COLS + 1] -
+            2 * lumGrid[idx - 1] + 2 * lumGrid[idx + 1] -
+            lumGrid[idx + COLS - 1] + lumGrid[idx + COLS + 1];
+          const gy =
+            -lumGrid[idx - COLS - 1] - 2 * lumGrid[idx - COLS] - lumGrid[idx - COLS + 1] +
+            lumGrid[idx + COLS - 1] + 2 * lumGrid[idx + COLS] + lumGrid[idx + COLS + 1];
+          edgeMap[idx] = clamp(Math.hypot(gx, gy) * 1.15, 0, 1);
+        }
+      }
+
+      statusHud.textContent = `aspect 16:9   waves: on   source: ${isExternal ? "photo" : "built-in"}`;
+    }
+
+    function loadImageFromFile(file) {
+      if (!file || !file.type.startsWith("image/")) return;
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        processSourceImage(img, true);
+        URL.revokeObjectURL(url);
+      };
+      img.src = url;
+    }
+
+    // Intenta cargar automáticamente si guardaste la imagen junto al HTML
+    renderBuiltInScene();
+    ["image_5598b7.jpg", "foto.jpg", "swing.jpg"].forEach((candidate) => {
+      const probe = new Image();
+      probe.onload = () => {
+        if (!usingExternalPhoto) processSourceImage(probe, true);
+      };
+      probe.src = candidate;
+    });
+
+    // Eventos de carga: botón, arrastrar y soltar, o pegar con Ctrl+V
+    document.getElementById("btnLoad").addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) loadImageFromFile(e.target.files[0]);
+    });
+
+    window.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropOverlay.classList.add("active");
+    });
+    window.addEventListener("dragleave", (e) => {
+      if (e.relatedTarget === null) dropOverlay.classList.remove("active");
+    });
+    window.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropOverlay
