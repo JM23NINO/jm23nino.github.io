@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Luminous ASCII Butterfly</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #04050b;
+      overflow: hidden;
+      font-family: "JetBrains Mono", "Fira Code", "Cascadia Code", Consolas, monospace;
+      user-select: none;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    .dedication {
+      position: fixed;
+      left: 50%;
+      bottom: 62px;
+      transform: translateX(-50%);
+      color: rgba(210, 238, 255, 0.88);
+      font-size: 13px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      text-align: center;
+      text-shadow: 0 0 16px rgba(95, 195, 255, 0.75);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .hud {
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      color: rgba(195, 218, 240, 0.66);
+      font-size: 11px;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .controls {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      transition: opacity 0.25s ease;
+    }
+    button {
+      background: rgba(14, 20, 34, 0.84);
+      color: #dceeff;
+      border: 1px solid rgba(110, 185, 255, 0.35);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+    }
+    button:hover {
+      background: rgba(26, 40, 68, 0.95);
+      border-color: rgba(160, 220, 255, 0.8);
+    }
+    .hidden {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div class="dedication" id="dedication"></div>
+
+  <div class="hud" id="hud">
+    <div id="stats">butterfly.ascii | especie: Morpho Azul | chispas: 0</div>
+    <div>Desliza para girar 3D · Toca para liberar destellos · [H] ocultar UI</div>
+  </div>
+
+  <div class="controls" id="controls">
+    <button id="btnPalette">Especie: Morpho Azul</button>
+    <button id="btnSpeed">Vuelo: Cámara Lenta</button>
+    <button id="btnHide">Ocultar UI</button>
+  </div>
+
+  <script>
+    // Personaliza aquí una dedicatoria opcional o pásala por URL (?msg=TU%20FRASE)
+    const DEDICATORIA = "";
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const activeDedication = (urlParams.get("msg") || DEDICATORIA).trim();
+    document.getElementById("dedication").textContent = activeDedication;
+
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d", { alpha: false });
+    const statsEl = document.getElementById("stats");
+    const hudEl = document.getElementById("hud");
+    const controlsEl = document.getElementById("controls");
+
+    const RAMP = " .'`^\",:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+    const CELL_W = 7;
+    const CELL_H = 12;
+    const ASPECT = CELL_W / CELL_H;
+
+    const SPECIES = [
+      {
+        name: "Morpho Azul",
+        inner: [24, 72, 195],
+        mid:   [52, 178, 255],
+        irid:  [165, 242, 255],
+        vein:  [12, 22, 58],
+        spark: [140, 225, 255]
+      },
+      {
+        name: "Monarca Ámbar",
+        inner: [195, 58, 18],
+        mid:   [255, 138, 32],
+        irid:  [255, 224, 115],
+        vein:  [38, 16, 10],
+        spark: [255, 205, 95]
+      },
+      {
+        name: "Rosa Etéreo",
+        inner: [168, 36, 118],
+        mid:   [255, 105, 188],
+        irid:  [255, 212, 242],
+        vein:  [48, 14, 38],
+        spark: [255, 175, 225]
+      },
+      {
+        name: "Luna Esmeralda",
+        inner: [24, 128, 92],
+        mid:   [78, 232, 176],
+        irid:  [208, 255, 232],
+        vein:  [14, 42, 34],
+        spark: [165, 255, 215]
+      }
+    ];
+    let speciesIdx = 0;
+    let slowMotion = true;
+
+    let cols = 0;
+    let rows = 0;
+    let zBuf = new Float32Array(0);
+    let charBuf = new Uint16Array(0);
+    let colorBuf = new Uint32Array(0);
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      cols = Math.max(36, Math.floor(w / CELL_W));
+      rows = Math.max(24, Math.floor(h / CELL_H));
+      const size = cols * rows;
+      zBuf = new Float32Array(size);
+      charBuf = new Uint16Array(size);
+      colorBuf = new Uint32Array(size);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    const clamp = (v, min, max) => (v < min ? min : v > max ? max : v);
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    // Estrellas lejanas del cielo nocturno
+    const stars = Array.from({ length: 120 }, () => ({
+      u: Math.random(),
+      v: Math.random(),
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.9 + Math.random() * 2.2,
+      glyph: Math.random() < 0.2 ? "+" : "."
+    }));
+
+    // Partículas luminosas que dejan rastro al aletear
+    const sparks = [];
+    const SPARK_GLYPHS = ["*", "+", "✦", "·", "."];
+
+    function emitSparks(wx, wy, wz, count = 1, burst = false) {
+      if (sparks.length > 320) return;
+      for (let i = 0; i < count; i++) {
+        sparks.push({
+          x: wx + (Math.random() - 0.5) * 0.14,
+          y: wy + (Math.random() - 0.5) * 0.14,
+          z: wz + (Math.random() - 0.5) * 0.14,
+          vx: (Math.random() - 0.5) * (burst ? 1.1 : 0.28),
+          vy: (burst ? (Math.random() - 0.3) * 0.9 : -0.18 - Math.random() * 0.22),
+          vz: -0.35 - Math.random() * 0.45,
+          life: 1.0,
+          decay: burst ? 0.014 + Math.random() * 0.01 : 0.012 + Math.random() * 0.012,
+          phase: Math.random() * Math.PI * 2,
+          glyph: SPARK_GLYPHS[Math.floor(Math.random() * SPARK_GLYPHS.length)]
+        });
+      }
+    }
+
+    // Interacción táctil y con mouse
+    let userYaw = 0.42;
+    let userPitch = 0.34;
+    let isDragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    let dragDist = 0;
+    let flutterBoost = 0;
+
+    canvas.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      dragDist = 0;
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      dragDist += Math.hypot(dx, dy);
+      userYaw += dx * 0.008;
+      userPitch = clamp(userPitch + dy * 0.0065, -0.75, 0.95);
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+    window.addEventListener("pointerup", () => {
+      if (isDragging && dragDist < 8) {
+        flutterBoost = 1.0;
+        for (let side of [-1, 1]) {
+          emitSparks(side * 1.1, 0.4, -0.2, 22, true);
+        }
+      }
+      isDragging = false;
+    });
+
+    document.getElementById("btnPalette").addEventListener("click", (e) => {
+      speciesIdx = (speciesIdx + 1) % SPECIES.length;
+      e.target.textContent = `Especie: ${SPECIES[speciesIdx].name}`;
+    });
+
+    document.getElementById("btnSpeed").addEventListener("click", (e) => {
+      slowMotion = !slowMotion;
+      e.target.textContent = slowMotion ? "Vuelo: Cámara Lenta" : "Vuelo: Natural";
+    });
+
+    function toggleUI() {
+      hudEl.classList.toggle("hidden");
+      controlsEl.classList.toggle("hidden");
+    }
+    document.getElementById("btnHide").addEventListener("click", toggleUI);
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "h" || e.key === "H") toggleUI();
+    });
+
+    const LIGHT = [-0.32, 0.78, 0.54];
+    const lLen = Math.hypot(...LIGHT);
+    LIGHT[0] /= lLen; LIGHT[1] /= lLen; LIGHT[2] /= lLen;
+
+    function projectAndPlot(wx, wy, wz, nx, ny, nz, rgb, cosY, sinY, cosP, sinP, fov, camDist, doubleSided = false) {
+      const x1 = wx * cosY + wz * sinY;
+      const z1 = -wx * sinY + wz * cosY;
+      const y2 = wy * cosP - z1 * sinP;
+      const z2 = wy * sinP + z1 * cosP;
+
+      const dz = camDist - z2;
+      if (dz <= 0.6) return;
+
+      const invZ = 1 / dz;
+      const sx = Math.round(cols * 0.5 + x1 * fov * invZ);
+      const sy = Math.round(rows * 0.5 - y2 * fov * invZ * ASPECT);
+      if (sx < 0 || sx >= cols || sy < 0 || sy >= rows) return;
+
+      const idx = sy * cols + sx;
+      if (z2 <= zBuf[idx]) return;
+
+      const nx1 = nx * cosY + nz * sinY;
+      const nz1 = -nx * sinY + nz * cosY;
+      const ny2 = ny * cosP - nz1 * sinP;
+      const nz2 = ny * sinP + nz1 * cosP;
+
+      const rawDot = nx1 * LIGHT[0] + ny2 * LIGHT[1] + nz2 * LIGHT[2];
+      const diff = doubleSided ? Math.abs(rawDot) : Math.max(0, rawDot);
+      const iridAngle = Math.pow(1 - Math.abs(nz2), 1.8);
+      const lum = clamp(0.20 + 0.64 * diff + 0.28 * iridAngle, 0.06, 1.0);
+
+      const rampIdx = Math.min(RAMP.length - 1, Math.floor(lum * (RAMP.length - 1)));
+      if (rampIdx <= 0) return;
+
+      const shade = 0.48 + 0.68 * lum;
+      const r = clamp(Math.round(rgb[0] * shade), 0, 255);
+      const g = clamp(Math.round(rgb[1] * shade), 0, 255);
+      const b = clamp(Math.round(rgb[2] * shade), 0, 255);
+
+      zBuf[idx] = z2;
+      charBuf[idx] = RAMP.charCodeAt(rampIdx);
+      colorBuf[idx] = (r << 16) | (g << 8) | b;
+    }
+
+    let wingPhase = 0;
+    let lastTime = performance.now();
+
+    function render(now) {
+      const dt = Math.min(0.05, (now - lastTime) * 0.001);
+      lastTime = now;
+      const elapsed = now * 0.001;
+
+      const baseOmega = slowMotion ? 2.65 : 5.4;
+      wingPhase += dt * (baseOmega + flutterBoost * 6.5);
+      flutterBoost *= 0.94;
+
+      const pal = SPECIES[speciesIdx];
+
+      zBuf.fill(-Infinity);
+      charBuf.fill(0);
+      colorBuf.fill(0);
+
+      // 1. Estrellas de fondo
+      for (let i = 0; i < stars.length; i++) {
+        const st = stars[i];
+        const sx = Math.floor(st.u * cols);
+        const sy = Math.floor(st.v * rows);
+        if (sx >= 0 && sx < cols && sy >= 0 && sy < rows) {
+          const idx = sy * cols + sx;
+          const tw = 0.28 + 0.72 * (0.5 + 0.5 * Math.sin(elapsed * st.speed + st.phase));
+          const c = Math.floor(70 + 130 * tw);
+          zBuf[idx] = -999;
+          charBuf[idx] = st.glyph.charCodeAt(0);
+          colorBuf[idx] = (c << 16) | (c << 8) | Math.min(255, c + 32);
+        }
+      }
+
+      // Cámara y flotación suave
+      const yaw = userYaw + Math.sin(elapsed * 0.42) * 0.36;
+      const pitch = userPitch + Math.cos(elapsed * 0.35) * 0.06;
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+
+      const camDist = 5.4;
+      const fov = Math.min(cols, rows / ASPECT) * 1.48;
+
+      // Movimiento vertical y cabeceo del cuerpo sincronizado con el aleteo
+      const flapSin = Math.sin(wingPhase);
+      const bodyY = -0.14 * flapSin + Math.sin(elapsed * 1.3) * 0.06;
+      const bodyTilt = 0.36 + 0.06 * Math.cos(wingPhase); // inclinación de vuelo (~21°)
+      const cosT = Math.cos(bodyTilt);
+      const sinT = Math.sin(bodyTilt);
+
+      // Transforma coordenadas locales de la mariposa (x=envergadura, y=cabeza/cola, z=dorso) al mundo
+      function butterflyToWorld(lx, ly, lz) {
+        const wy = bodyY + ly * cosT - lz * sinT;
+        const wz = ly * sinT + lz * cosT;
+        return [lx, wy, wz];
+      }
+
+      // 2. Renderizar las 4 alas (2 superiores anteriores, 2 inferiores posteriores)
+      for (const side of [-1, 1]) {
+        // --- ALA ANTERIOR (SUPERIOR) ---
+        const sSteps = 34;
+        const tSteps = 26;
+        for (let is = 1; is <= sSteps; is++) {
+          const s = is / sSteps;
+          // Desfase flexible hacia la punta del ala
+          const localAngle = 0.16 + 0.74 * Math.sin(wingPhase - s * 0.38);
+          const cosW = Math.cos(localAngle);
+          const sinW = Math.sin(localAngle);
+
+          for (let it = 0; it <= tSteps; it++) {
+            const tf = it / tSteps; // 0 = borde posterior, 1 = borde anterior
+            const phi = mix(-0.18, 0.80, tf);
+            const wingSpan = 1.36 + 0.56 * Math.sin((phi + 0.18) * 1.58) - 0.08 * Math.cos(phi * 5);
+            const r = s * wingSpan;
+
+            const flatX = r * Math.cos(phi);
+            const flatY = r * Math.sin(phi);
+            // Ligero arqueo aerodinámico
+            const camber = Math.sin(s * Math.PI) * 0.06 * (1 - Math.abs(tf - 0.5));
+
+            // Rotar ala alrededor del eje del tórax (x = 0.05)
+            const wxLocal = side * (0.05 + flatX * cosW - camber * sinW);
+            const wzLocal = flatX * sinW + camber * cosW;
+            const wyLocal = flatY;
+
+            const [wx, wy, wz] = butterflyToWorld(wxLocal, wyLocal, wzLocal);
+
+            // Normal del ala rotada
+            const nlx = -side * sinW;
+            const nlz = cosW;
+            const nwy = -nlz * sinT;
+            const nwz = nlz * cosT;
+
+            // Patrón de coloración: nervaduras oscuras, centro brillante y perlas en el borde
+            const veinWave = Math.abs(Math.sin(tf * Math.PI * 7.0 + s * 1.2));
+            const isVein = veinWave < 0.085 && s > 0.18;
+            const isBorder = s > 0.88;
+            const isEdgePearl = s > 0.91 && s < 0.96 && Math.sin(tf * Math.PI * 14) > 0.72;
+
+            let rgb;
+            if (isEdgePearl) {
+              rgb = [255, 252, 255];
+            } else if (isBorder || isVein) {
+              rgb = pal.vein;
+            } else {
+              const grad = clamp(s * 0.9 + tf * 0.35, 0, 1);
+              const shimmer = 0.5 + 0.5 * Math.sin(s * 6 - wingPhase + tf * 3);
+              rgb = [
+                mix(mix(pal.inner[0], pal.mid[0], grad), pal.irid[0], shimmer * 0.45),
+                mix(mix(pal.inner[1], pal.mid[1], grad), pal.irid[1], shimmer * 0.45),
+                mix(mix(pal.inner[2], pal.mid[2], grad), pal.irid[2], shimmer * 0.45)
+              ];
+            }
+
+            projectAndPlot(wx, wy, wz, nlx, nwy, nwz, rgb, cosY, sinY, cosP, sinP, fov, camDist, true);
+
+            // Emitir chispas luminosas desde la punta del ala
+            if (is === sSteps && it === tSteps - 2 && Math.random() < 0.32) {
+              emitSparks(wx, wy, wz, 1, false);
+            }
+          }
+        }
+
+        // --- ALA POSTERIOR (INFERIOR) ---
+        const hsSteps = 26;
+        const htSteps = 22;
+        for (let is = 1; is <= hsSteps; is++) {
+          const s = is / hsSteps;
+          const localAngle = 0.12 + 0.68 * Math.sin(wingPhase - 0.24 - s * 0.32);
+          const cosW = Math.cos(localAngle);
+          const sinW = Math.sin(localAngle);
+
+          for (let it = 0; it <= htSteps; it++) {
+            const tf = it / htSteps;
+            const phi = mix(-1.32, -0.14, tf);
+            const scallop = 0.038 * Math.sin(tf * Math.PI * 5);
+            const wingSpan = 1.04 + 0.32 * Math.sin((-phi - 0.14) * 2.15) + scallop;
+            const r = s * wingSpan;
+
+            const flatX = r * Math.cos(phi);
+            const flatY = r * Math.sin(phi);
+            const camber = Math.sin(s * Math.PI) * 0.04;
+
+            const wxLocal = side * (0.04 + flatX * cosW - camber * sinW);
+            const wzLocal = flatX * sinW + camber * cosW;
+            const wyLocal = flatY;
+
+            const [wx, wy, wz] = butterflyToWorld(wxLocal, wyLocal, wzLocal);
+
+            const nlx = -side * sinW;
+            const nlz = cosW;
+            const nwy = -nlz * sinT;
+            const nwz = nlz * cosT;
+
+            const veinWave = Math.abs(Math.sin(tf * Math.PI * 6.0));
+            const isVein = veinWave < 0.09 && s > 0.22;
+            const isBorder = s > 0.87;
+            const isEdgePearl = s > 0.90 && s < 0.95 && Math.sin(tf * Math.PI * 10) > 0.74;
+
+            let rgb;
+            if (isEdgePearl) {
+              rgb = [255, 252, 255];
+            } else if (isBorder || isVein) {
+              rgb = pal.vein;
+            } else {
+              const grad = clamp(s * 0.85, 0, 1);
+              rgb = [
+                mix(pal.inner[0], pal.mid[0], grad),
+                mix(pal.inner[1], pal.mid[1], grad),
+                mix(pal.inner[2], pal.mid[2], grad)
+              ];
+            }
+
+            projectAndPlot(wx, wy, wz, nlx, nwy, nwz, rgb, cosY, sinY, cosP, sinP, fov, camDist, true);
+          }
+        }
+      }
+
+      // 3. Cuerpo (cabeza, tórax y abdomen segmentado)
+      const bodySteps = 28;
+      for (let i = 0; i <= bodySteps; i++) {
+        const f = i / bodySteps;
+        const ly = mix(-0.88, 0.56, f);
+        // Perfil anatómico: abdomen fino, tórax más ancho, cabeza redondeada
+        let rad;
+        if (f < 0.55) {
+          rad = 0.032 + 0.034 * Math.sin((f / 0.55) * Math.PI);
+        } else if (f < 0.84) {
+          rad = 0.068 * Math.sin(((f - 0.5) / 0.36) * Math.PI);
+        } else {
+          rad = 0.052 * Math.sin(((1 - f) / 0.16) * Math.PI * 0.5);
+        }
+
+        for (let a = 0; a < 10; a++) {
+          const ang = (a / 10) * Math.PI * 2;
+          const lx = Math.cos(ang) * rad;
+          const lz = Math.sin(ang) * rad;
+          const [wx, wy, wz] = butterflyToWorld(lx, ly, lz);
+          const rgb = f > 0.84 ? pal.irid : [42, 48, 68];
+          projectAndPlot(wx, wy, wz, Math.cos(ang), 0.2, Math.sin(ang), rgb, cosY, sinY, cosP, sinP, fov, camDist, false);
+        }
+      }
+
+      // 4. Dos antenas curvas con puntas iluminadas
+      for (const side of [-1, 1]) {
+        for (let k = 1; k <= 14; k++) {
+          const f = k / 14;
+          const lx = side * (0.03 + Math.pow(f, 1.35) * 0.28);
+          const ly = 0.54 + f * 0.44;
+          const lz = 0.02 + Math.sin(f * Math.PI * 0.7) * 0.16;
+          const [wx, wy, wz] = butterflyToWorld(lx, ly, lz);
+          const rgb = k >= 12 ? [255, 250, 235] : pal.mid;
+          projectAndPlot(wx, wy, wz, 0, 0.5, 0.8, rgb, cosY, sinY, cosP, sinP, fov, camDist, false);
+        }
+      }
+
+      // 5. Actualizar y dibujar estela de chispas luminosas
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        sp.x += (sp.vx + Math.sin(elapsed * 3 + sp.phase) * 0.18) * dt;
+        sp.y += sp.vy * dt;
+        sp.z += sp.vz * dt;
+        sp.life -= sp.decay;
+
+        if (sp.life <= 0) {
+          sparks.splice(i, 1);
+          continue;
+        }
+
+        const twinkle = 0.6 + 0.4 * Math.sin(elapsed * 9 + sp.phase);
+        const alpha = clamp(sp.life * twinkle, 0, 1);
+        const rgb = [
+          Math.round(mix(pal.mid[0], 255, sp.life * 0.5) * alpha),
+          Math.round(mix(pal.mid[1], 255, sp.life * 0.5) * alpha),
+          Math.round(mix(pal.mid[2], 255, sp.life * 0.5) * alpha)
+        ];
+        projectAndPlot(sp.x, sp.y, sp.z, 0, 0.6, 0.8, rgb, cosY, sinY, cosP, sinP, fov, camDist, false);
+      }
+
+      // 6. Volcado rápido al Canvas
+      ctx.fillStyle = "#04050b";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.font = `${CELL_H - 1}px "JetBrains Mono", "Fira Code", Consolas, monospace`;
+      ctx.textBaseline = "top";
+
+      let lastColor = -1;
+      for (let r = 0; r < rows; r++) {
+        const rowOffset = r * cols;
+        const py = r * CELL_H;
+        for (let c = 0; c < cols; c++) {
+          const idx = rowOffset + c;
+          const ch = charBuf[idx];
+          if (ch === 0) continue;
+
+          const col = colorBuf[idx];
+          if (col !== lastColor) {
+            lastColor = col;
+            ctx.fillStyle = `rgb(${(col >> 16) & 255},${(col >> 8) & 255},${col & 255})`;
+          }
+          ctx.fillText(String.fromCharCode(ch), c * CELL_W, py);
+        }
+      }
+
+      statsEl.textContent = `butterfly.ascii | especie: ${pal.name} | chispas: ${sparks.length}`;
+      requestAnimationFrame(render);
+    }
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
